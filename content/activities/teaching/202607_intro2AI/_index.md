@@ -8,8 +8,10 @@ weight: 10
 ![](./banner.jpg)
 
 {{< box warning >}}
-**Update:** Mid Exam Result Updated on **TCSIon!**
-{{< /box >}}
+
+- **Update:** End Exam Key Updated Update.
+- 16 December 2026 - End-exam answersheets are available for review.
+  {{< /box >}}
 
 > `Introduction to AI for Civil Engineering` explores how artificial intelligence can improve planning, design, construction, and infrastructure management through data-driven decision-making.
 > The course covers AI fundamentals, statistics, machine learning workflows, and real-world applications in transportation, geotechnical, structural, environmental, and water resources engineering.
@@ -51,8 +53,18 @@ weight: 10
 
 ## Mid Exam Question Key, Grading Scheme & Result
 
-- [Key and Grading Scheme](https://anixn.github.io/slides/Introduction_to_AI/QP/202609_Mid_Exam_Key.pdf) {{< badge text="NEW" >}}
-- [Mid Exam Result](https://anixn.github.io/slides/Introduction_to_AI/QP/Mid_Result.html) {{< badge text="NEW" >}}
+- [Key and Grading Scheme for MID](https://anixn.github.io/slides/Introduction_to_AI/QP/202609_Mid_Exam_Key.pdf)
+- [Mid Exam Result](https://anixn.github.io/slides/Introduction_to_AI/QP/Mid_Result.html)
+
+---
+
+## End Exam Question Key, Grading Scheme & Result
+
+- [Key and Grading Scheme for End](https://anixn.github.io/slides/Introduction_to_AI/QP/202609_Intro_to_AI_End_Solution.pdf) {{< badge text="NEW" >}}
+
+- End Exam Result **(Tomorrow | 16 December 2026)**
+
+<!-- - [End Exam Result](https://anixn.github.io/slides/Introduction_to_AI/QP/Mid_Result.html) -->
 
 ---
 
