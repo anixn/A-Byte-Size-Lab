@@ -10,7 +10,9 @@ weight: 10
 {{< box warning >}}
 
 - **Update:** End Exam Key Updated Update.
-- 16 December 2026 - End-exam answersheets are available for review.
+- **Update:** End Exam Results Updated Update.
+- 16 December 2026 - End-exam answer sheets are available for review, 3PM onwards
+
   {{< /box >}}
 
 > `Introduction to AI for Civil Engineering` explores how artificial intelligence can improve planning, design, construction, and infrastructure management through data-driven decision-making.
@@ -25,7 +27,7 @@ weight: 10
 - [Unit-01: Foundations of AI in Civil Engineering](https://anixn.github.io/slides/Introduction_to_AI/Slides/Unit-01.pdf)
 - [Unit-02: Statistics and Exploratory Data Analysis](https://anixn.github.io/slides/Introduction_to_AI/Slides/Unit-02.pdf)
 - [Unit-03: Machine Learning Workflows and Evaluation](https://anixn.github.io/slides/Introduction_to_AI/Slides/Unit-03.pdf) <a href="https://anixn.github.io/slides/Introduction_to_AI/Practice/U_3_Practice.xlsx" target="_blank" style="color: rgb(175, 128, 0); text-transform: uppercase;">(Download: Practice file)</a>
-- [Unit-04: Advanced Modeling and Civil Engineering Applications](https://anixn.github.io/slides/Introduction_to_AI/Slides/Unit-04.pdf) {{< badge text="NEW" >}}
+- [Unit-04: Advanced Modeling and Civil Engineering Applications](https://anixn.github.io/slides/Introduction_to_AI/Slides/Unit-04.pdf)
 
 ---
 
@@ -62,9 +64,7 @@ weight: 10
 
 - [Key and Grading Scheme for End](https://anixn.github.io/slides/Introduction_to_AI/QP/202609_Intro_to_AI_End_Solution.pdf) {{< badge text="NEW" >}}
 
-- End Exam Result **(Tomorrow | 16 December 2026)**
-
-<!-- - [End Exam Result](https://anixn.github.io/slides/Introduction_to_AI/QP/Mid_Result.html) -->
+- [End Exam Result](https://anixn.github.io/slides/Introduction_to_AI/QP/Intro2AI_Result.pdf) {{< badge text="NEW" >}}
 
 ---
 
