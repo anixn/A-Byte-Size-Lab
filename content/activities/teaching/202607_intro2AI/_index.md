@@ -9,15 +9,21 @@ weight: 10
 
 {{< box warning >}}
 
-- **Update:** End Exam Key Updated Update.
 - **Update:** End Exam Results Updated Update.
-- 16 December 2026 - End-exam answer sheets are available for review, 3PM onwards
-
   {{< /box >}}
 
 > `Introduction to AI for Civil Engineering` explores how artificial intelligence can improve planning, design, construction, and infrastructure management through data-driven decision-making.
 > The course covers AI fundamentals, statistics, machine learning workflows, and real-world applications in transportation, geotechnical, structural, environmental, and water resources engineering.
 > Students develop practical skills in analyzing engineering data, building predictive models, and critically evaluating AI solutions for civil engineering challenges.
+
+---
+
+## Exam Question Key, Grading Scheme & Result
+
+- [Key and Grading Scheme for MID](https://anixn.github.io/slides/Introduction_to_AI/QP/202609_Mid_Exam_Key.pdf)
+- [Key and Grading Scheme for End](https://anixn.github.io/slides/Introduction_to_AI/QP/202609_Intro_to_AI_End_Solution.pdf) {{< badge text="NEW" >}}
+
+- [Exam Results - All](https://anixn.github.io/slides/Introduction_to_AI/QP/Intro2AI_Result.html) {{< badge text="NEW" >}}
 
 ---
 
@@ -50,21 +56,6 @@ weight: 10
 - Quiz Download
   - [Quiz-1](https://anixn.github.io/slides/Introduction_to_AI/Quiz/Quiz-1.pdf)
   - [Quiz-2](https://anixn.github.io/slides/Introduction_to_AI/Quiz/Quiz-2.pdf)
-
----
-
-## Mid Exam Question Key, Grading Scheme & Result
-
-- [Key and Grading Scheme for MID](https://anixn.github.io/slides/Introduction_to_AI/QP/202609_Mid_Exam_Key.pdf)
-- [Mid Exam Result](https://anixn.github.io/slides/Introduction_to_AI/QP/Mid_Result.html)
-
----
-
-## End Exam Question Key, Grading Scheme & Result
-
-- [Key and Grading Scheme for End](https://anixn.github.io/slides/Introduction_to_AI/QP/202609_Intro_to_AI_End_Solution.pdf) {{< badge text="NEW" >}}
-
-- [End Exam Result](https://anixn.github.io/slides/Introduction_to_AI/QP/Intro2AI_Result.pdf) {{< badge text="NEW" >}}
 
 ---
 
