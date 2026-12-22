@@ -1,0 +1,14 @@
+{{- /*
+  Link every entry in data/updates.yaml to its own card on the
+  Updates & Activities page: /updates/#<slug>
+
+  Slug matches layouts/shortcodes/updates-feed.html:
+    explicit `slug` from YAML, else "<title-anchor>-<date-anchor>"
+*/ -}}
+{{- $u := .u -}}
+{{- $slug := $u.slug -}}
+{{- if not $slug -}}
+  {{- $slug = printf "%s-%s" ($u.title | anchorize) ($u.date | anchorize) -}}
+{{- end -}}
+{{- $href := printf "/updates/#%s" $slug -}}
+{{- return $href -}}

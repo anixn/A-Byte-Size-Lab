@@ -66,18 +66,28 @@
         <div class="sidebar-box">
           <h2> {{ partial "icon" (dict "name" "bell" "size" 20) }}
             <a href="/updates/">Updates & Activities</a></h2>
+
+          <!-- Featured event highlight -->
+          <div class="sidebar-event">
+            <span class="sidebar-event-kicker">Upcoming Workshop</span>
+            <a class="sidebar-event-title" href="/activities/202701_gicp/">Geospatial Intelligence for Climate Policy (GICP)</a>
+            <p class="sidebar-event-meta">09–10 Jan 2027 · PDEU, Gandhinagar</p>
+            <p class="sidebar-event-desc">Two-day hands-on workshop on QGIS, R and Google Earth Engine for hydrological extremes and energy infrastructure.</p>
+            <a class="sidebar-event-link" href="/activities/202701_gicp/">Details &amp; registration →</a>
+          </div>
+
             <div class="updates-list">
               {{ $updates := sort .Site.Data.updates "date" "desc" }}
               {{ range first 3 $updates }}
-
-                <div class="update-item">
+                {{- $updateHref := partial "update-href.html" (dict "u" . "isFeed" false) -}}
+                <a class="update-item" href="{{ $updateHref }}"{{ if hasPrefix $updateHref "http" }} target="_blank" rel="noopener noreferrer"{{ end }}>
                   <div class="update-meta">
                     <small>{{ .date | time.Format "Jan 2006" }}</small>
                     <span class="meta-dot">•</span>
                     <span class="event-type event-{{ .type }}">{{ .type | title }}</span>
                   </div>
                   <p class="update-title">{{ .title }}</p>
-                </div>
+                </a>
 
               {{ else }}
                 <p>No updates yet.</p>
@@ -403,10 +413,84 @@
       color: var(--primary);
       text-decoration: none;
     }
+
+    /* Featured event callout in the Updates & Activities sidebar */
+    .sidebar-event {
+      --se-accent: #b45309;
+      --se-soft: rgba(180, 83, 9, 0.08);
+      margin: 1rem 0 1.25rem;
+      padding: 0.85rem 0.95rem;
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--se-accent);
+      border-radius: var(--radius);
+      background: linear-gradient(135deg, var(--se-soft), transparent 70%), var(--code-bg);
+      transition: border-color 0.2s ease;
+    }
+    .sidebar-event:hover {
+      border-color: var(--se-accent);
+    }
+    body.dark .sidebar-event,
+    html[data-theme="dark"] .sidebar-event {
+      --se-accent: #fbbf24;
+      --se-soft: rgba(251, 191, 36, 0.10);
+    }
+    .sidebar-event-kicker {
+      display: block;
+      font-size: 0.65rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--se-accent);
+    }
+    .sidebar-event-title {
+      display: block;
+      margin-top: 0.25rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+      line-height: 1.35;
+      color: var(--primary);
+      text-decoration: none;
+    }
+    .sidebar-event-title:hover {
+      color: var(--se-accent);
+    }
+    .sidebar-event-meta {
+      margin: 0.35rem 0 0;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--secondary);
+    }
+    .sidebar-event-desc {
+      margin: 0.3rem 0 0.5rem;
+      font-size: 0.82rem;
+      line-height: 1.45;
+      color: var(--secondary);
+    }
+    .sidebar-event-link {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--link-color);
+      text-decoration: none;
+    }
+    .sidebar-event-link:hover {
+      text-decoration: underline;
+    }
     .update-item {
+      display: block;
       margin-bottom: 1.2rem;
       padding-left: 0.5rem;
       border-left: 3px solid var(--link-color);
+      color: inherit;
+      text-decoration: none;
+      transition: border-color 0.2s ease;
+    }
+    .update-item:hover .update-title {
+      color: var(--link-color);
+    }
+    .update-item:focus-visible {
+      outline: 2px solid var(--link-color);
+      outline-offset: 3px;
+      border-radius: 4px;
     }
     .update-item small {
       color: var(--secondary);

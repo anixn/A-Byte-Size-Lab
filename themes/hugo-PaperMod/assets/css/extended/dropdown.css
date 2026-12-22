@@ -45,15 +45,17 @@
     opacity: 0.7;
 }
 
-/* the dropdown panel — anchored to the compact item, so it sits flush
-   under the menu text (no dead zone, so hover can't flicker) */
+/* the dropdown panel — sits a few pixels below the menu text so the
+   header link stays easy to click. The invisible bridge (::before)
+   spans the gap, keeping hover alive while the mouse travels down to
+   the panel (no dead zone, so the menu never flickers shut). */
 #menu li.has-children .dropdown {
     display: none;
     position: absolute;
     top: 100%;
     left: 0;
     min-width: 180px;
-    margin: 0;
+    margin: 8px 0 0;
     padding: 6px 0 8px;
     list-style: none;
     background: var(--theme);
@@ -61,6 +63,15 @@
     border-radius: var(--radius);
     box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
     z-index: 99;
+}
+
+#menu li.has-children .dropdown::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -10px; /* covers the 8px gap + border so hover persists */
+    height: 10px;
 }
 
 /* open on hover (mouse), keyboard focus (tab), or tapped open on mobile
