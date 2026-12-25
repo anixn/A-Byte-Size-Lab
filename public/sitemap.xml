@@ -2,6 +2,10 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
   xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
+    <loc>https://ankitdeshmukh.com/activities/202701_gicp/</loc>
+    <lastmod>2026-12-17T00:00:00+00:00</lastmod>
+  </url>
+  <url>
     <loc>https://ankitdeshmukh.com/activities/teaching/202607_intro2ai/</loc>
     <lastmod>2026-06-20T00:00:00+00:00</lastmod>
   </url>
@@ -20,16 +24,20 @@
     <lastmod>2025-05-29T00:00:00+00:00</lastmod>
   </url>
   <url>
+    <loc>https://ankitdeshmukh.com/activities/</loc>
+    <lastmod>2026-12-17T00:00:00+00:00</lastmod>
+  </url>
+  <url>
     <loc>https://ankitdeshmukh.com/</loc>
-    <lastmod>2026-06-29T00:00:00+00:00</lastmod>
+    <lastmod>2026-12-17T00:00:00+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://ankitdeshmukh.com/privacy/</loc>
+    <lastmod>2026-11-17T00:00:00+00:00</lastmod>
   </url>
   <url>
     <loc>https://ankitdeshmukh.com/research/</loc>
     <lastmod>2026-06-29T00:00:00+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://ankitdeshmukh.com/activities/</loc>
-    <lastmod>2026-06-20T00:00:00+00:00</lastmod>
   </url>
   <url>
     <loc>https://ankitdeshmukh.com/categories/blog/</loc>
@@ -312,7 +320,7 @@
   
   <url>
     <loc>https://ankitdeshmukh.com/pomodoro/</loc>
-    <lastmod>2026-11-15T19:08:03+05:30</lastmod>
+    <lastmod>2026-12-25T22:37:05+05:30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>

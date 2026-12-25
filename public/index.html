@@ -30,7 +30,32 @@
         }
 
     </style>
-</noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.0/dist/katex.min.css" integrity="sha384-Xi8rHCmBmhbuyyhbI88391ZKP2dmfnOl4rT9ZfRI7mLTdk1wblIUnrIq35nqwEvC" crossorigin="anonymous">
+</noscript><script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag() { dataLayer.push(arguments); }
+
+  gtag('consent', 'default', {
+    'ad_storage': 'denied',
+    'ad_user_data': 'denied',
+    'ad_personalization': 'denied',
+    'analytics_storage': 'denied',
+    'wait_for_update': 1000
+  });
+
+  
+
+  try {
+    var cmSaved = JSON.parse(localStorage.getItem('cm-consent') || 'null');
+    if (cmSaved && (cmSaved.analytics_storage === 'granted' || cmSaved.analytics_storage === 'denied')) {
+      gtag('consent', 'update', {
+        'ad_storage': 'denied',
+        'ad_user_data': 'denied',
+        'ad_personalization': 'denied',
+        'analytics_storage': cmSaved.analytics_storage
+      });
+    }
+  } catch (e) {   }
+</script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.0/dist/katex.min.css" integrity="sha384-Xi8rHCmBmhbuyyhbI88391ZKP2dmfnOl4rT9ZfRI7mLTdk1wblIUnrIq35nqwEvC" crossorigin="anonymous">
 <link rel="stylesheet" href="/fonts/font-family.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.0/dist/katex.min.js" integrity="sha384-X/XCfMm41VSsqRNQgDerQczD69XqmjOOOwYQvr/uuC+j4OPoNhVgjdGFwhvN02Ja" crossorigin="anonymous"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.0/dist/contrib/auto-render.min.js" integrity="sha384-+XBljXPPiv+OzfbB3cVmLHf4hdUFHlWNZN5spNQ7rmHTXpd7WvJum6fIACpNNfIR" crossorigin="anonymous"></script>
@@ -473,40 +498,44 @@ if (!doNotTrack) {
     <path d="M13.73 21a2 2 0 0 1-3.46 0" />
   </svg>
             <a href="/updates/">Updates & Activities</a></h2>
+
+          
+          <div class="sidebar-event">
+            <span class="sidebar-event-kicker">Upcoming Workshop</span>
+            <a class="sidebar-event-title" href="/activities/202701_gicp/">Geospatial Intelligence for Climate Policy (GICP)</a>
+            <p class="sidebar-event-meta">09–10 Jan 2027 · PDEU, Gandhinagar</p>
+            <p class="sidebar-event-desc">Two-day hands-on workshop on QGIS, R and Google Earth Engine for hydrological extremes and energy infrastructure.</p>
+            <a class="sidebar-event-link" href="/activities/202701_gicp/">Details &amp; registration →</a>
+          </div>
+
             <div class="updates-list">
               
-              
-
-                <div class="update-item">
+              <a class="update-item" href="/updates/#featured-in-a-media-update-on-drought-and-water-resilience-2026-10-26">
                   <div class="update-meta">
                     <small>Oct 2026</small>
                     <span class="meta-dot">•</span>
                     <span class="event-type event-publication">Publication</span>
                   </div>
                   <p class="update-title">Featured in a media update on drought and water resilience</p>
-                </div>
+                </a>
 
-              
-
-                <div class="update-item">
+              <a class="update-item" href="/updates/#dgca-certified-remote-pilot-2026-10-01">
                   <div class="update-meta">
                     <small>Oct 2026</small>
                     <span class="meta-dot">•</span>
                     <span class="event-type event-general">General</span>
                   </div>
                   <p class="update-title">DGCA-Certified Remote Pilot</p>
-                </div>
+                </a>
 
-              
-
-                <div class="update-item">
+              <a class="update-item" href="/updates/#recognition-for-icssr-funded-early-warning-and-community-resilience-project-co-pi-2026-09-15">
                   <div class="update-meta">
                     <small>Sep 2026</small>
                     <span class="meta-dot">•</span>
                     <span class="event-type event-general">General</span>
                   </div>
                   <p class="update-title">Recognition for ICSSR-Funded Early Warning and Community Resilience Project (Co-PI)</p>
-                </div>
+                </a>
 
               
             </div>
@@ -523,7 +552,7 @@ if (!doNotTrack) {
             
               <li>
                 <a href="/post/2026-06-12-the-waters-remember-what-ancient-india-knew-about-hydrology/">The Waters Remember: What Ancient India Knew About Hydrology</a>
-                <small>Jun 12, 2026 • 7 min read</small>
+                <small>Jun 12, 2026 • 57 min read</small>
               </li>
             
               <li>
@@ -843,10 +872,84 @@ if (!doNotTrack) {
       color: var(--primary);
       text-decoration: none;
     }
+
+     
+    .sidebar-event {
+      --se-accent: #b45309;
+      --se-soft: rgba(180, 83, 9, 0.08);
+      margin: 1rem 0 1.25rem;
+      padding: 0.85rem 0.95rem;
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--se-accent);
+      border-radius: var(--radius);
+      background: linear-gradient(135deg, var(--se-soft), transparent 70%), var(--code-bg);
+      transition: border-color 0.2s ease;
+    }
+    .sidebar-event:hover {
+      border-color: var(--se-accent);
+    }
+    body.dark .sidebar-event,
+    html[data-theme="dark"] .sidebar-event {
+      --se-accent: #fbbf24;
+      --se-soft: rgba(251, 191, 36, 0.10);
+    }
+    .sidebar-event-kicker {
+      display: block;
+      font-size: 0.65rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--se-accent);
+    }
+    .sidebar-event-title {
+      display: block;
+      margin-top: 0.25rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+      line-height: 1.35;
+      color: var(--primary);
+      text-decoration: none;
+    }
+    .sidebar-event-title:hover {
+      color: var(--se-accent);
+    }
+    .sidebar-event-meta {
+      margin: 0.35rem 0 0;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--secondary);
+    }
+    .sidebar-event-desc {
+      margin: 0.3rem 0 0.5rem;
+      font-size: 0.82rem;
+      line-height: 1.45;
+      color: var(--secondary);
+    }
+    .sidebar-event-link {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--link-color);
+      text-decoration: none;
+    }
+    .sidebar-event-link:hover {
+      text-decoration: underline;
+    }
     .update-item {
+      display: block;
       margin-bottom: 1.2rem;
       padding-left: 0.5rem;
       border-left: 3px solid var(--link-color);
+      color: inherit;
+      text-decoration: none;
+      transition: border-color 0.2s ease;
+    }
+    .update-item:hover .update-title {
+      color: var(--link-color);
+    }
+    .update-item:focus-visible {
+      outline: 2px solid var(--link-color);
+      outline-offset: 3px;
+      border-radius: 4px;
     }
     .update-item small {
       color: var(--secondary);
@@ -1001,7 +1104,102 @@ if (!doNotTrack) {
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 6" fill="currentColor">
         <path d="M12 6H0l6-6z" />
     </svg>
-</a>
+</a><div id="consent-banner" role="dialog" aria-modal="false" aria-labelledby="consent-banner-text" hidden>
+  <p id="consent-banner-text">
+    This site uses Google Analytics cookies to understand which pages are
+    read most, no ads, no profiling; see the <a href="/privacy/">privacy&nbsp;policy</a>.<br />
+    <strong>May I collect anonymous usage statistics?</strong>
+  </p>
+  <div class="consent-actions">
+    <button id="consent-decline" type="button" class="consent-btn">Decline</button>
+    <button id="consent-accept" type="button" class="consent-btn">Allow</button>
+  </div>
+</div>
+
+<style>
+  #consent-banner {
+    position: fixed;
+    bottom: 1rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 999;
+    box-sizing: border-box;
+    width: min(92vw, 34rem);
+    padding: 1rem 1.25rem;
+    background: var(--theme, #fff);
+    color: var(--secondary, #333);
+    border: 1px solid var(--tertiary, #ccc);
+    border-radius: 10px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+    font-size: 0.86rem;
+    line-height: 1.55;
+    text-align: center;
+  }
+  #consent-banner[hidden] { display: none; }
+  #consent-banner a { color: var(--primary, #08f); text-decoration: underline; }
+  #consent-banner .consent-actions {
+    display: flex;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-top: 0.85rem;
+  }
+  #consent-banner .consent-btn {
+    flex: 0 0 auto;
+    min-width: 7rem;
+    padding: 0.5rem 1.1rem;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    border-radius: 999px;
+    border: 1px solid var(--primary, #333);
+    background: var(--primary, #333);
+     
+    color: var(--theme, #fff);
+  }
+   
+  #consent-banner .consent-btn:hover { opacity: 0.85; }
+  #consent-banner .consent-btn:focus-visible {
+    outline: 2px solid var(--secondary, #333);
+    outline-offset: 2px;
+  }
+  @media (max-width: 480px) {
+    #consent-banner { bottom: 0.5rem; }
+    #consent-banner .consent-btn { min-width: 6rem; }
+  }
+</style>
+
+<script>
+  (function () {
+    var KEY = 'cm-consent';
+    var banner = document.getElementById('consent-banner');
+    if (!banner) return;
+
+    function setConsent(choice) {
+      try {
+        localStorage.setItem(KEY, JSON.stringify({ analytics_storage: choice }));
+      } catch (e) {   }
+      if (typeof gtag === 'function') {
+        gtag('consent', 'update', {
+          'ad_storage': 'denied',
+          'ad_user_data': 'denied',
+          'ad_personalization': 'denied',
+          'analytics_storage': choice
+        });
+      }
+      banner.hidden = true;
+    }
+
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {   }
+    if (!saved || !saved.analytics_storage) {
+      banner.hidden = false;
+    }
+
+    document.getElementById('consent-accept').addEventListener('click', function () { setConsent('granted'); });
+    document.getElementById('consent-decline').addEventListener('click', function () { setConsent('denied'); });
+  })();
+</script>
+
 
 <script>
     let menu = document.getElementById('menu')

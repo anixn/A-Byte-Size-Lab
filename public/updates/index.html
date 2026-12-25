@@ -28,7 +28,32 @@
         }
 
     </style>
-</noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.0/dist/katex.min.css" integrity="sha384-Xi8rHCmBmhbuyyhbI88391ZKP2dmfnOl4rT9ZfRI7mLTdk1wblIUnrIq35nqwEvC" crossorigin="anonymous">
+</noscript><script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag() { dataLayer.push(arguments); }
+
+  gtag('consent', 'default', {
+    'ad_storage': 'denied',
+    'ad_user_data': 'denied',
+    'ad_personalization': 'denied',
+    'analytics_storage': 'denied',
+    'wait_for_update': 1000
+  });
+
+  
+
+  try {
+    var cmSaved = JSON.parse(localStorage.getItem('cm-consent') || 'null');
+    if (cmSaved && (cmSaved.analytics_storage === 'granted' || cmSaved.analytics_storage === 'denied')) {
+      gtag('consent', 'update', {
+        'ad_storage': 'denied',
+        'ad_user_data': 'denied',
+        'ad_personalization': 'denied',
+        'analytics_storage': cmSaved.analytics_storage
+      });
+    }
+  } catch (e) {   }
+</script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.0/dist/katex.min.css" integrity="sha384-Xi8rHCmBmhbuyyhbI88391ZKP2dmfnOl4rT9ZfRI7mLTdk1wblIUnrIq35nqwEvC" crossorigin="anonymous">
 <link rel="stylesheet" href="/fonts/font-family.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.0/dist/katex.min.js" integrity="sha384-X/XCfMm41VSsqRNQgDerQczD69XqmjOOOwYQvr/uuC+j4OPoNhVgjdGFwhvN02Ja" crossorigin="anonymous"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.0/dist/contrib/auto-render.min.js" integrity="sha384-+XBljXPPiv+OzfbB3cVmLHf4hdUFHlWNZN5spNQ7rmHTXpd7WvJum6fIACpNNfIR" crossorigin="anonymous"></script>
@@ -692,6 +717,18 @@ A chronological timeline of my research activities, including publications, talk
     font-size: 1.1rem; line-height: 1.3;
     color: var(--uf-text);
   }
+  .uf-title a {
+    color: inherit;
+    text-decoration: none;
+    transition: color .15s ease;
+  }
+  .uf-title a:hover,
+  .uf-title a:focus-visible {
+    color: var(--uf-type-color);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    outline: none;
+  }
   .uf-desc {
     margin: 0;
     color: var(--uf-muted);
@@ -929,8 +966,9 @@ A chronological timeline of my research activities, including publications, talk
               </svg>
             </a>
           </div>
-
-          <h3 class="uf-title">Featured in a media update on drought and water resilience</h3>
+          <h3 class="uf-title">
+            <a href="/updates/#featured-in-a-media-update-on-drought-and-water-resilience-2026-10-26">Featured in a media update on drought and water resilience</a>
+          </h3>
           <div class="uf-desc">A short media feature covering ongoing work on <strong>drought monitoring</strong>, <strong>geospatial intelligence</strong>, and <strong>community-driven early warning systems</strong>.</div>
         </div>
         <div class="uf-actions"><a href="https://timesofindia.indiatimes.com/city/ahmedabad/despite-its-heat-ahmedabad-is-getting-marginally-blue/articleshow/135196860.cms"
@@ -972,8 +1010,9 @@ this strengthens teaching of **surveying and drone laboratory** courses, and sup
               </svg>
             </a>
           </div>
-
-          <h3 class="uf-title">DGCA-Certified Remote Pilot</h3>
+          <h3 class="uf-title">
+            <a href="/updates/#dgca-certified-remote-pilot-2026-10-01">DGCA-Certified Remote Pilot</a>
+          </h3>
           <div class="uf-desc"><p>Successfully completed the <strong>DGCA-approved Drone Pilot Training and Certification</strong> program and was issued the <strong>Remote Pilot Certificate</strong> under the Drone (Amendment) Rules, 2022, via the eGCA platform. Endorsed for <strong>Rotorcraft RPAS, Small class, VLOS</strong> operations (RPTO: Kaushalya The Skill University).</p>
 <p>This strengthens teaching of <strong>Surveying and Drone Laboratory</strong> courses, and supports UAV-based surveying, photogrammetry, and GIS workflows in research.</p>
 </div>
@@ -1017,8 +1056,9 @@ the five-year project has a funding allocation of **₹99 lakh** and focuses on 
               </svg>
             </a>
           </div>
-
-          <h3 class="uf-title">Recognition for ICSSR-Funded Early Warning and Community Resilience Project (Co-PI)</h3>
+          <h3 class="uf-title">
+            <a href="/updates/#recognition-for-icssr-funded-early-warning-and-community-resilience-project-co-pi-2026-09-15">Recognition for ICSSR-Funded Early Warning and Community Resilience Project (Co-PI)</a>
+          </h3>
           <div class="uf-desc"><p>Received an award in recognition of the ICSSR-funded project, <strong>“Developing Early Warning Systems and Disaster Readiness Framework through Resilient Community Engagement,”</strong> in which I serve as <strong>Co-Principal Investigator</strong>.</p>
 <p>The five-year project has a funding allocation of <strong>₹99 lakh</strong> and focuses on strengthening early warning systems, disaster preparedness, and community resilience through community engagement.</p>
 </div>
@@ -1054,8 +1094,9 @@ contributed to the coordination of the track, which focused on climate science, 
               </svg>
             </a>
           </div>
-
-          <h3 class="uf-title">Coordinator — SEQUENCE 2026 Climate Action Track</h3>
+          <h3 class="uf-title">
+            <a href="/updates/#coordinator--sequence-2026-climate-action-track-2026-08-24">Coordinator — SEQUENCE 2026 Climate Action Track</a>
+          </h3>
           <div class="uf-desc"><p>Served as <strong>Coordinator for the Climate Action (Climate Change) track</strong> at <strong>SEQUENCE 2026</strong>, a one-day international partnership-building summit hosted at <strong>Pandit Deendayal Energy University (PDEU)</strong>, Gandhinagar, on 24 August 2026.</p>
 <p>Contributed to the coordination of the track, which focused on climate science, resilience, mitigation, adaptation, policy, and technology solutions.</p>
 </div>
@@ -1096,8 +1137,9 @@ the talk examined why charging-station siting is a **spatial decision problem** 
               </svg>
             </a>
           </div>
-
-          <h3 class="uf-title">Keynote Session 05 — Geospatial Intelligence for Smart EV Charging Infrastructure: GIS-Based Site Selection and Multi-Criteria Decision Analysis</h3>
+          <h3 class="uf-title">
+            <a href="/updates/#keynote-session-05--geospatial-intelligence-for-smart-ev-charging-infrastructure-gis-based-site-selection-and-multi-criteria-decision-analysis-2026-08-02">Keynote Session 05 — Geospatial Intelligence for Smart EV Charging Infrastructure: GIS-Based Site Selection and Multi-Criteria Decision Analysis</a>
+          </h3>
           <div class="uf-desc"><p>Delivered <strong>Keynote Session 05</strong> (11:45 AM – 01:00 PM) on Day 2 of the two-day workshop on smart EV charging infrastructures at <strong>PDEU, Gandhinagar</strong>.</p>
 <p>The talk examined why charging-station siting is a <strong>spatial decision problem</strong> — India&rsquo;s charger-to-EV ratio, low utilisation, and stranded-asset risk — and set out a <strong>GIS-MCDA</strong> workflow: criteria definition, thematic GIS layers, AHP-based criteria weighting, suitability overlay and ranking, demonstrated with <strong>OpenStreetMap-based case work in QGIS</strong>.</p>
 </div>
@@ -1140,8 +1182,9 @@ the talk examined why charging-station siting is a **spatial decision problem** 
               </svg>
             </a>
           </div>
-
-          <h3 class="uf-title">Organizer — Two-Day Workshop on Grid Integration and Intelligent Control for Smart EV Charging Infrastructures</h3>
+          <h3 class="uf-title">
+            <a href="/updates/#organizer--two-day-workshop-on-grid-integration-and-intelligent-control-for-smart-ev-charging-infrastructures-2026-08-01">Organizer — Two-Day Workshop on Grid Integration and Intelligent Control for Smart EV Charging Infrastructures</a>
+          </h3>
           <div class="uf-desc"><p>Served as one of the event coordinators and organizers of the two-day workshop, <strong>“Grid Integration and Intelligent Control: Energy Management Strategies for Smart EV Charging Infrastructures,”</strong> held at <strong>Pandit Deendayal Energy University (PDEU)</strong>, Gandhinagar, on <strong>01–02 August 2026</strong>.</p>
 <ul>
 <li>The programme covered grid integration and intelligent control, electric vehicle infrastructures, energy management techniques, stochastic modelling and optimization, sustainable energy modelling, solar PV and its applications, and battery swapping and energy storage techniques.</li>
@@ -1188,8 +1231,9 @@ the talk examined why charging-station siting is a **spatial decision problem** 
               </svg>
             </a>
           </div>
-
-          <h3 class="uf-title">Certification: AI For Everyone</h3>
+          <h3 class="uf-title">
+            <a href="/updates/#certification-ai-for-everyone-2026-06-14">Certification: AI For Everyone</a>
+          </h3>
           <div class="uf-desc"><p>Successfully completed the Coursera course <strong>AI For Everyone</strong> on <strong>13 June 2026</strong>, earning a grade of <strong>95%</strong>; certificate verified by Coursera at <a href="https://coursera.org/verify/HZ5UQDVMM1WW">coursera.org/verify/HZ5UQDVMM1WW</a>.</p>
 <ul>
 <li>Learned to distinguish <strong>AI, machine learning, and deep learning</strong>, and assess AI feasibility by defining computational problems, input data, target variables, and performance criteria.</li>
@@ -1230,8 +1274,9 @@ the talk examined why charging-station siting is a **spatial decision problem** 
               </svg>
             </a>
           </div>
-
-          <h3 class="uf-title">Resource Person — One-Week Skill-Based Course on Drone Technology</h3>
+          <h3 class="uf-title">
+            <a href="/updates/#resource-person--one-week-skill-based-course-on-drone-technology-2026-05-29">Resource Person — One-Week Skill-Based Course on Drone Technology</a>
+          </h3>
           <div class="uf-desc"><p>Served as a <strong>Resource Person</strong> for the one-week skill-based course <strong>“Drone Technology: Fundamentals, Flight and Field Applications,”</strong> organized by the School of Technology, PDEU, from <strong>25–29 May 2026</strong>.</p>
 <ul>
 <li>Delivered technical sessions on <strong>(Day 2)</strong> Drone-Based Data Collection, DGCA Regulations and Safety, plus Remote Sensing, Photogrammetry, and Digital Image Processing using <code>R</code>.</li>
@@ -1261,8 +1306,9 @@ the talk examined why charging-station siting is a **spatial decision problem** 
               </svg>
             </a>
           </div>
-
-          <h3 class="uf-title">Novel control strategies for electric vehicle charging stations</h3>
+          <h3 class="uf-title">
+            <a href="/updates/#novel-control-strategies-for-electric-vehicle-charging-stations-2025-06-15">Novel control strategies for electric vehicle charging stations</a>
+          </h3>
           <div class="uf-desc"><strong>Varshney et al., 2025</strong> • <em>Scientific Reports</em>.</div>
         </div>
         <div class="uf-actions"><a href="https://www.nature.com/srep/"
@@ -1292,8 +1338,9 @@ the talk examined why charging-station siting is a **spatial decision problem** 
               </svg>
             </a>
           </div>
-
-          <h3 class="uf-title">Patent: Vehicle Monitoring System</h3>
+          <h3 class="uf-title">
+            <a href="/updates/#patent-vehicle-monitoring-system-2025-05-30">Patent: Vehicle Monitoring System</a>
+          </h3>
           <div class="uf-desc">Continuous external vehicle monitoring and alerting system for traffic management (<strong>Application No. 202421090466 A</strong>) — with <strong>Dr. Vasudeo Chaudhari</strong>.</div>
         </div>
       </li><li class="uf-card type-talk"
@@ -1318,8 +1365,9 @@ the talk examined why charging-station siting is a **spatial decision problem** 
               </svg>
             </a>
           </div>
-
-          <h3 class="uf-title">Invited Talk — Woodworking</h3>
+          <h3 class="uf-title">
+            <a href="/updates/#invited-talk--woodworking-2025-04-16">Invited Talk — Woodworking</a>
+          </h3>
           <div class="uf-desc"><strong>“The Art of Woodworking: Crafted with Geometry (Precision • Passion • Wood)”</strong></div>
         </div>
       </li><li class="uf-card type-conference"
@@ -1344,8 +1392,9 @@ the talk examined why charging-station siting is a **spatial decision problem** 
               </svg>
             </a>
           </div>
-
-          <h3 class="uf-title">HYDRO 2024 Conference — Pune</h3>
+          <h3 class="uf-title">
+            <a href="/updates/#hydro-2024-conference--pune-2024-12-23">HYDRO 2024 Conference — Pune</a>
+          </h3>
           <div class="uf-desc">Presented: <strong>“Large-Sample Hydrology to Improve Prediction in Ungauged Basins using Information Theory Techniques.”</strong></div>
         </div>
       </li><li class="uf-card type-presentation"
@@ -1370,8 +1419,9 @@ the talk examined why charging-station siting is a **spatial decision problem** 
               </svg>
             </a>
           </div>
-
-          <h3 class="uf-title">Presentation: Vishal Rakhecha</h3>
+          <h3 class="uf-title">
+            <a href="/updates/#presentation-vishal-rakhecha-2022-08-24">Presentation: Vishal Rakhecha</a>
+          </h3>
           <div class="uf-desc">Innovation in Smart and Sustainable Infrastructure conference — <strong>“An enhanced bottom-up approach to assess catchments&rsquo; vulnerability to climate change.”</strong></div>
         </div>
       </li><li class="uf-card type-presentation"
@@ -1396,8 +1446,9 @@ the talk examined why charging-station siting is a **spatial decision problem** 
               </svg>
             </a>
           </div>
-
-          <h3 class="uf-title">Presentation: Shweta Kumari</h3>
+          <h3 class="uf-title">
+            <a href="/updates/#presentation-shweta-kumari-2022-08-24">Presentation: Shweta Kumari</a>
+          </h3>
           <div class="uf-desc">Innovation in Smart and Sustainable Infrastructure conference — <strong>“Comparison of image processing techniques for LULC changes in Indian semi-arid region.”</strong></div>
         </div>
       </li><li class="uf-card type-webinar"
@@ -1422,8 +1473,9 @@ the talk examined why charging-station siting is a **spatial decision problem** 
               </svg>
             </a>
           </div>
-
-          <h3 class="uf-title">Webinar: Climate Change &amp; Catchments</h3>
+          <h3 class="uf-title">
+            <a href="/updates/#webinar-climate-change--catchments-2022-06-24">Webinar: Climate Change &amp; Catchments</a>
+          </h3>
           <div class="uf-desc"><strong>“How is climate change affecting catchment response?”</strong> — Pandit Deendayal Energy University.</div>
         </div>
       </li><li class="uf-card type-talk"
@@ -1448,8 +1500,9 @@ the talk examined why charging-station siting is a **spatial decision problem** 
               </svg>
             </a>
           </div>
-
-          <h3 class="uf-title">Invited Talk — SVNIT Surat</h3>
+          <h3 class="uf-title">
+            <a href="/updates/#invited-talk--svnit-surat-2021-09-23">Invited Talk — SVNIT Surat</a>
+          </h3>
           <div class="uf-desc">Atal FDP on Air Pollution &amp; Climate Change — <strong>“What is ‘Climate Change’ and how it’s affecting catchments’ response?”</strong></div>
         </div>
       </li><li class="uf-card type-talk"
@@ -1474,8 +1527,9 @@ the talk examined why charging-station siting is a **spatial decision problem** 
               </svg>
             </a>
           </div>
-
-          <h3 class="uf-title">Impact of climate change on meteorological drought across the Indian sub-continent</h3>
+          <h3 class="uf-title">
+            <a href="/updates/#impact-of-climate-change-on-meteorological-drought-across-the-indian-sub-continent-2021-08-01">Impact of climate change on meteorological drought across the Indian sub-continent</a>
+          </h3>
           <div class="uf-desc"><strong>Deshmukh and Kumari, 2021</strong> • <em>AOGS 2021</em>.</div>
         </div>
         <div class="uf-actions"><a href="https://www.asiaoceania.org/"
@@ -1505,8 +1559,9 @@ the talk examined why charging-station siting is a **spatial decision problem** 
               </svg>
             </a>
           </div>
-
-          <h3 class="uf-title">Workshop: Advanced Modelling Techniques</h3>
+          <h3 class="uf-title">
+            <a href="/updates/#workshop-advanced-modelling-techniques-2021-03-22">Workshop: Advanced Modelling Techniques</a>
+          </h3>
           <div class="uf-desc"><strong>“Advanced Modelling Technique for Water Resource Management”</strong> — PDEU, Gandhinagar.</div>
         </div>
       </li><li class="uf-card type-publication"
@@ -1531,8 +1586,9 @@ the talk examined why charging-station siting is a **spatial decision problem** 
               </svg>
             </a>
           </div>
-
-          <h3 class="uf-title">AGU Fall Meeting 2020</h3>
+          <h3 class="uf-title">
+            <a href="/updates/#agu-fall-meeting-2020-2020-12-15">AGU Fall Meeting 2020</a>
+          </h3>
           <div class="uf-desc"><strong>Shweta Kumari &amp; Ankit Deshmukh</strong> — “Impact of climate change on meteorological drought in different climate zones across the Indian sub-continent.” <em>AGU Fall Meeting Abstracts</em>, Vol. 2020, H184-06.</div>
         </div>
       </li>
@@ -1751,7 +1807,102 @@ the talk examined why charging-station siting is a **spatial decision problem** 
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 6" fill="currentColor">
         <path d="M12 6H0l6-6z" />
     </svg>
-</a>
+</a><div id="consent-banner" role="dialog" aria-modal="false" aria-labelledby="consent-banner-text" hidden>
+  <p id="consent-banner-text">
+    This site uses Google Analytics cookies to understand which pages are
+    read most, no ads, no profiling; see the <a href="/privacy/">privacy&nbsp;policy</a>.<br />
+    <strong>May I collect anonymous usage statistics?</strong>
+  </p>
+  <div class="consent-actions">
+    <button id="consent-decline" type="button" class="consent-btn">Decline</button>
+    <button id="consent-accept" type="button" class="consent-btn">Allow</button>
+  </div>
+</div>
+
+<style>
+  #consent-banner {
+    position: fixed;
+    bottom: 1rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 999;
+    box-sizing: border-box;
+    width: min(92vw, 34rem);
+    padding: 1rem 1.25rem;
+    background: var(--theme, #fff);
+    color: var(--secondary, #333);
+    border: 1px solid var(--tertiary, #ccc);
+    border-radius: 10px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+    font-size: 0.86rem;
+    line-height: 1.55;
+    text-align: center;
+  }
+  #consent-banner[hidden] { display: none; }
+  #consent-banner a { color: var(--primary, #08f); text-decoration: underline; }
+  #consent-banner .consent-actions {
+    display: flex;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-top: 0.85rem;
+  }
+  #consent-banner .consent-btn {
+    flex: 0 0 auto;
+    min-width: 7rem;
+    padding: 0.5rem 1.1rem;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    border-radius: 999px;
+    border: 1px solid var(--primary, #333);
+    background: var(--primary, #333);
+     
+    color: var(--theme, #fff);
+  }
+   
+  #consent-banner .consent-btn:hover { opacity: 0.85; }
+  #consent-banner .consent-btn:focus-visible {
+    outline: 2px solid var(--secondary, #333);
+    outline-offset: 2px;
+  }
+  @media (max-width: 480px) {
+    #consent-banner { bottom: 0.5rem; }
+    #consent-banner .consent-btn { min-width: 6rem; }
+  }
+</style>
+
+<script>
+  (function () {
+    var KEY = 'cm-consent';
+    var banner = document.getElementById('consent-banner');
+    if (!banner) return;
+
+    function setConsent(choice) {
+      try {
+        localStorage.setItem(KEY, JSON.stringify({ analytics_storage: choice }));
+      } catch (e) {   }
+      if (typeof gtag === 'function') {
+        gtag('consent', 'update', {
+          'ad_storage': 'denied',
+          'ad_user_data': 'denied',
+          'ad_personalization': 'denied',
+          'analytics_storage': choice
+        });
+      }
+      banner.hidden = true;
+    }
+
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {   }
+    if (!saved || !saved.analytics_storage) {
+      banner.hidden = false;
+    }
+
+    document.getElementById('consent-accept').addEventListener('click', function () { setConsent('granted'); });
+    document.getElementById('consent-decline').addEventListener('click', function () { setConsent('denied'); });
+  })();
+</script>
+
 
 <script>
     let menu = document.getElementById('menu')

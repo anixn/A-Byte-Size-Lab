@@ -12,114 +12,158 @@
   --radius: 8px;
   --shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
   --transition: all 0.2s ease;
+  --splitter-size: 14px;
+  --mono: "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
 }
 
+html,
 body {
-  font-family: "Roboto", system-ui, sans-serif;
-  line-height: 1.6;
-  background: var(--bg);
-  color: var(--text);
-  min-height: 100vh;
-  -webkit-font-smoothing: antialiased;
-  padding: 0;
+  height: 100%;
 }
 
+body {
+  font-family: "Roboto", system-ui, sans-serif;
+  line-height: 1.5;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+/* Full-viewport app shell: header, stretchable workspace, footer.
+   Very short viewports fall back to normal page scrolling instead of
+   squashing the editor and preview to nothing. */
 .container {
-  max-width: 1600px;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 540px;
   margin: 0 auto;
-  padding: 1.5rem 1.5rem 0;
+  padding: 0.75rem 1rem;
   display: flex;
   flex-direction: column;
-  min-height: calc(100vh - 60px);
+  gap: 0.75rem;
 }
 
 .app-header {
+  flex: 0 0 auto;
   background: var(--card-bg);
   border-radius: var(--radius);
-  padding: 0.75rem 1.5rem;
-  margin-bottom: 1.5rem;
+  padding: 0.6rem 1.25rem;
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 0.25rem 0.75rem;
 }
 .app-header h1 {
-  font-size: 1.5rem;
+  font-size: 1.35rem;
   font-weight: 700;
   color: var(--text-light);
-  margin: 0;
+  line-height: 1.3;
   display: flex;
   align-items: center;
   gap: 0.5rem;
 }
 .app-header h1 svg {
   stroke: var(--accent);
+  flex: none;
 }
 .app-header span {
   color: var(--text-muted);
   font-size: 0.85rem;
 }
 
+/* Workspace: editor | draggable splitter | preview */
 .grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1.5rem;
-  flex: 1;
-  min-height: 500px;
+  grid-template-columns: minmax(0, 1fr) var(--splitter-size) minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: stretch;
 }
 
 .section {
   background: var(--card-bg);
   border-radius: var(--radius);
-  padding: 1.25rem;
+  padding: 0.9rem 1rem;
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
   display: flex;
   flex-direction: column;
-  transition: var(--transition);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  transition: border-color 0.2s ease;
 }
-.section:hover {
-  border-color: var(--accent);
+.section:focus-within {
+  border-color: rgba(255, 215, 0, 0.55);
 }
 
 .section h2 {
-  font-size: 1.2rem;
+  flex: 0 0 auto;
+  font-size: 1.1rem;
   font-weight: 700;
   color: var(--text-light);
-  margin: 0 0 0.75rem 0;
+  margin: 0 0 0.6rem 0;
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  min-width: 0;
+}
+.section h2 .section-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--accent);
+}
+
+.diagram-meta {
+  margin-left: auto;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
 }
 
 .controls {
+  flex: 0 0 auto;
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.6rem;
 }
 .controls label {
   font-size: 0.85rem;
   color: var(--text-muted);
-  margin-right: 0.25rem;
+  margin-right: 0.1rem;
 }
+
 button,
 select {
-  padding: 0.4rem 0.9rem;
+  padding: 0.4rem 0.85rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   font-family: inherit;
   font-size: 0.85rem;
+  line-height: 1.3;
   cursor: pointer;
   transition: var(--transition);
   background: transparent;
@@ -136,6 +180,25 @@ button:hover {
   border-color: var(--accent-hover);
   transform: translateY(-1px);
 }
+button:active {
+  transform: translateY(0);
+}
+button.secondary {
+  background: transparent;
+  color: var(--text-muted);
+  border-color: var(--border);
+  font-weight: 400;
+}
+button.secondary:hover {
+  background: transparent;
+  color: var(--text-light);
+  border-color: var(--accent);
+}
+button.secondary[aria-pressed="true"] {
+  background: rgba(255, 215, 0, 0.1);
+  color: var(--accent);
+  border-color: var(--accent);
+}
 select {
   background: var(--card-bg);
   color: var(--text);
@@ -148,18 +211,69 @@ select:focus {
   outline: none;
   border-color: var(--accent);
 }
+button:focus-visible,
+select:focus-visible,
+.splitter:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 
-/* CodeMirror */
+/* Draggable divider between editor and preview */
+.splitter {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  border-radius: var(--radius);
+}
+.splitter::before {
+  content: "";
+  width: 4px;
+  height: 48px;
+  border-radius: 999px;
+  background: var(--border);
+  transition: background-color 0.2s ease, height 0.2s ease, width 0.2s ease;
+}
+.splitter:hover::before,
+.splitter:focus-visible::before,
+body.is-resizing .splitter::before {
+  background: var(--accent);
+  height: 72px;
+}
+.splitter:focus-visible {
+  outline-offset: -2px;
+}
+body.is-resizing {
+  cursor: col-resize;
+  user-select: none;
+  -webkit-user-select: none;
+}
+body.is-resizing .section {
+  transition: none;
+}
+
+/* CodeMirror editor */
 .CodeMirror {
-  flex: 1;
+  flex: 1 1 0;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  font-family: "Roboto Mono", monospace;
-  font-size: 14px;
+  font-family: var(--mono);
+  font-size: 13.5px;
+  line-height: 1.55;
   background: var(--bg) !important;
   color: var(--text) !important;
-  min-height: 300px;
-  height: auto !important;
+  tab-size: 2;
+  -moz-tab-size: 2;
+}
+.CodeMirror-scroll {
+  overflow: auto !important;
 }
 .CodeMirror-gutters {
   background: var(--card-bg) !important;
@@ -174,12 +288,28 @@ select:focus {
 .CodeMirror-activeline-background {
   background: rgba(255, 215, 0, 0.08);
 }
+.CodeMirror-matchingbracket {
+  color: var(--accent) !important;
+  text-decoration: underline;
+}
+.CodeMirror-selected {
+  background: rgba(255, 215, 0, 0.16) !important;
+}
+.CodeMirror-focused .CodeMirror-selected {
+  background: rgba(255, 215, 0, 0.22) !important;
+}
+
 /* Syntax highlighting (dark mode friendly) */
 .cm-s-default .cm-keyword {
   color: #ff7b72;
 }
+.cm-s-default .cm-operator {
+  color: #ffd700;
+  font-weight: 500;
+}
 .cm-s-default .cm-atom {
   color: #d2a8ff;
+  font-weight: 500;
 }
 .cm-s-default .cm-number {
   color: #79c0ff;
@@ -195,6 +325,7 @@ select:focus {
 }
 .cm-s-default .cm-comment {
   color: #8b949e;
+  font-style: italic;
 }
 .cm-s-default .cm-string {
   color: #a5d6ff;
@@ -203,7 +334,7 @@ select:focus {
   color: #a5d6ff;
 }
 .cm-s-default .cm-meta {
-  color: #79c0ff;
+  color: #d2a8ff;
 }
 .cm-s-default .cm-qualifier {
   color: #d2a8ff;
@@ -213,6 +344,12 @@ select:focus {
 }
 .cm-s-default .cm-bracket {
   color: #8b949e;
+}
+.cm-s-default .cm-punctuation {
+  color: #8b949e;
+}
+.cm-s-default .cm-property {
+  color: #79c0ff;
 }
 .cm-s-default .cm-tag {
   color: #7ee787;
@@ -227,43 +364,60 @@ select:focus {
   color: #58a6ff;
 }
 
-/* ---------- PREVIEW PANEL – full-size with scroll bars ---------- */
+/* Preview pane */
 #preview {
-  overflow: auto; /* scrollbar appears only here */
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
   padding: 1rem;
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  min-height: 0; /* allows flex to size it */
-  flex: 1; /* fills the preview section */
-  display: block;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
 }
 
-/* Wrapper that shrink-wraps the SVG */
-#preview .mermaid {
-  display: inline-block;
-  padding: 0;
-}
-
-/* SVG now gets an explicit width from JavaScript, so these are fallback */
+/* Natural size, centered with auto margins (keeps oversized diagrams
+   scrollable from the top-left instead of clipping them). */
 #preview svg {
   display: block;
-  height: auto;
-  background: white;
+  flex: none;
+  max-width: none;
+  margin: auto;
+}
+
+/* Fit mode: scale the diagram to use the whole preview pane. */
+#preview.fit {
+  overflow: hidden;
+}
+#preview.fit svg {
+  width: 100%;
+  height: 100%;
+  margin: 0;
 }
 
 #preview .error {
-  color: #f85149;
-  font-family: monospace;
+  margin: auto;
+  max-width: 100%;
+  color: #ff7b72;
+  background: rgba(248, 81, 73, 0.08);
+  border: 1px solid rgba(248, 81, 73, 0.35);
+  border-radius: var(--radius);
+  font-family: var(--mono);
+  font-size: 0.85rem;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   padding: 1rem;
 }
 
+/* Footer */
 .site-footer {
+  flex: 0 0 auto;
   background: var(--card-bg);
   border-radius: var(--radius);
-  padding: 0.75rem 1.5rem;
-  margin-top: 1.5rem;
+  padding: 0.6rem 1.25rem;
   border: 1px solid var(--border);
   box-shadow: var(--shadow);
   transition: var(--transition);
@@ -271,12 +425,13 @@ select:focus {
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 0.5rem 1rem;
+  gap: 0.35rem 1rem;
 }
 .site-footer .footer-left {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.25rem 0.5rem;
 }
 .site-footer .footer-left a {
   color: var(--text-muted);
@@ -287,50 +442,109 @@ select:focus {
 .site-footer .footer-left a:hover {
   color: var(--accent);
 }
+.site-footer .footer-sep {
+  color: var(--border);
+}
 .site-footer .footer-right {
   color: var(--text-muted);
   font-size: 0.75rem;
 }
 
-@media (max-width: 768px) {
+/* ---------- Narrow screens: stack editor above preview ---------- */
+@media (max-width: 900px) {
   .grid {
-    display: grid;
-    grid-template-columns: minmax(280px, 1fr) minmax(350px, 2fr);
-    grid-template-rows: 1fr;
-    gap: 1.5rem;
-    flex: 1; /* takes remaining height */
-    min-height: 0; /* allows shrinking below content */
-    overflow: hidden; /* no grid-level scrollbar */
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 0.42fr) var(--splitter-size) minmax(0, 0.58fr);
+    gap: 0.5rem;
   }
-
+  .splitter {
+    cursor: row-resize;
+  }
+  .splitter::before {
+    width: 48px;
+    height: 4px;
+  }
+  .splitter:hover::before,
+  .splitter:focus-visible::before,
+  body.is-resizing .splitter::before {
+    width: 72px;
+    height: 4px;
+  }
+  body.is-resizing {
+    cursor: row-resize;
+  }
   .container {
-    max-width: 1600px;
-    margin: 0 auto;
-    padding: 1.5rem 1.5rem 0;
-    display: flex;
-    flex-direction: column;
-    height: 100vh; /* full viewport height */
-    overflow: hidden; /* prevents page-level scrollbar */
+    padding: 0.5rem;
+    gap: 0.5rem;
   }
-
+  .section {
+    padding: 0.7rem 0.75rem;
+  }
+  .app-header {
+    padding: 0.5rem 0.85rem;
+  }
   .app-header h1 {
-    font-size: 1.2rem;
+    font-size: 1.15rem;
+  }
+  .site-footer {
+    padding: 0.5rem 0.85rem;
+  }
+  .section h2 {
+    margin-bottom: 0.45rem;
   }
   .controls {
     gap: 0.4rem;
+    margin-bottom: 0.45rem;
   }
   button,
   select {
     padding: 0.3rem 0.6rem;
     font-size: 0.8rem;
   }
+  #preview {
+    padding: 0.6rem;
+  }
+}
+
+@media (max-width: 560px) {
+  .app-header span {
+    display: none;
+  }
+  .controls {
+    gap: 0.3rem;
+  }
+  .controls label {
+    font-size: 0.78rem;
+  }
+  button,
+  select {
+    padding: 0.3rem 0.5rem;
+    font-size: 0.78rem;
+  }
   .site-footer {
-    flex-direction: column;
+    justify-content: center;
+    padding: 0.4rem 0.6rem;
     text-align: center;
-    gap: 0.25rem;
   }
   .site-footer .footer-left {
-    flex-wrap: wrap;
     justify-content: center;
+    gap: 0.1rem 0.6rem;
+  }
+  .site-footer .footer-left,
+  .site-footer .footer-left a {
+    font-size: 0.74rem;
+  }
+  .site-footer .footer-sep,
+  .site-footer .footer-right {
+    display: none;
+  }
+  .diagram-meta {
+    font-size: 0.7rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
   }
 }

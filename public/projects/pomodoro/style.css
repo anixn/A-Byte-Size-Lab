@@ -41,12 +41,25 @@ body {
 }
 
 .container {
-    max-width: 700px;
+    max-width: 1080px;
     width: 100%;
     margin: 0 auto;
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
+}
+
+/* ---------- WORKSPACE (player + task sidebar) ---------- */
+.workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 0.75rem;
+    align-items: stretch;
+}
+/* Focus mode: task manager hidden, just the centered player */
+.workspace.tasks-hidden {
+    grid-template-columns: minmax(0, 520px);
+    justify-content: center;
 }
 
 /* ---------- STRONG ACRYLIC / FROSTED GLASS BASE ---------- */
@@ -100,9 +113,14 @@ body {
     border: 1px solid var(--glass-border);
     box-shadow: var(--glass-shadow);
     border-radius: var(--radius);
+    position: relative;
     padding: 1.2rem;
     text-align: center;
     width: 100%;
+    min-height: 440px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
     max-height: 70vh;
     overflow-y: auto;
     scrollbar-width: thin;
@@ -237,6 +255,17 @@ body {
     border-color: rgba(143, 90, 90, 0.95);
 }
 
+/* Symbol-only primary controls (start/pause, reset, music) */
+#toggle-timer,
+#reset,
+#toggle-music {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 46px;
+    width: 46px;
+    padding: 0.5rem;
+}
 #toggle-music {
     background: rgba(74, 106, 122, 0.92);
     border-color: rgba(74, 106, 122, 0.92);
@@ -245,6 +274,47 @@ body {
 #toggle-music:hover {
     background: rgba(90, 122, 138, 0.95);
     border-color: rgba(90, 122, 138, 0.95);
+}
+#toggle-music[aria-pressed="true"] {
+    background: rgba(58, 62, 68, 0.92);
+    border-color: rgba(255, 255, 255, 0.14);
+    color: var(--text-muted);
+}
+#toggle-music[aria-pressed="true"]:hover {
+    background: rgba(74, 78, 86, 0.95);
+    border-color: rgba(255, 255, 255, 0.24);
+    color: var(--text-light);
+}
+.btn-icon {
+    display: block;
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+}
+.btn-icon-pause {
+    display: none;
+}
+.music-note {
+    display: block;
+    font-size: 1.2rem;
+    font-weight: 600;
+    line-height: 1;
+    transform: translateY(-1px);
+}
+#toggle-timer[aria-pressed="true"] .btn-icon-play {
+    display: none;
+}
+#toggle-timer[aria-pressed="true"] .btn-icon-pause {
+    display: block;
+}
+#toggle-music .music-icon-muted {
+    display: none;
+}
+#toggle-music[aria-pressed="true"] .music-icon-on {
+    display: none;
+}
+#toggle-music[aria-pressed="true"] .music-icon-muted {
+    display: block;
 }
 
 /* ----- Form Elements (frosted acrylic) ----- */
@@ -282,105 +352,720 @@ input[type="text"]:focus {
     border-color: var(--accent);
 }
 
-/* ----- To-Do List Items (frosted) ----- */
-ol {
-    padding: 0;
-    list-style: none;
-    margin: 0.3rem 0;
-}
-li {
-    background: rgba(0, 0, 0, 0.45);
-    backdrop-filter: blur(4px);
-    border: 1px solid var(--glass-border);
-    border-radius: var(--radius);
-    padding: 0.3rem 0.6rem;
-    margin: 0.3rem 0;
+/* Compact music track picker in the player's top-left corner */
+.audio-picker {
+    position: absolute;
+    top: 0.8rem;
+    left: 0.8rem;
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    gap: 0.25rem;
+    max-width: calc(100% - 1.6rem);
+    padding: 0.15rem 0.25rem 0.15rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--glass-border);
+    background: rgba(0, 0, 0, 0.35);
+    color: var(--accent);
+    transition: var(--transition);
+}
+.audio-picker > svg {
+    flex-shrink: 0;
+    width: 13px;
+    height: 13px;
+}
+.audio-picker:hover,
+.audio-picker:focus-within {
+    border-color: var(--accent);
+    background: rgba(0, 0, 0, 0.45);
+}
+.audio-picker select {
+    min-width: 0;
+    max-width: 132px;
+    padding: 0.2rem 0.3rem;
+    background: transparent;
+    border: none;
+    border-radius: 999px;
+    backdrop-filter: none;
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 0.74rem;
+    font-weight: 500;
+    cursor: pointer;
+}
+.audio-picker select:hover,
+.audio-picker select:focus {
+    outline: none;
+    border: none;
+    color: var(--text-light);
+}
+
+/* ---------- TASK MANAGER SIDEBAR (frosted acrylic) ---------- */
+.task-panel {
+    background: var(--card-bg);
+    backdrop-filter: blur(16px) saturate(180%);
+    -webkit-backdrop-filter: blur(16px) saturate(180%);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow);
+    border-radius: var(--radius);
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    max-height: 560px;
+    text-align: left;
+    transition: var(--transition);
+}
+.task-panel:hover,
+.task-panel:focus-within {
+    border-color: rgba(212, 184, 76, 0.6);
+}
+.task-panel[hidden] {
+    display: none;
+}
+.task-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+.task-panel-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+.hide-tasks-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.15rem;
+    padding: 0.2rem 0.4rem 0.2rem 0.3rem;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 500;
     cursor: pointer;
     transition: var(--transition);
 }
-li:hover {
-    border-color: var(--accent);
+.hide-tasks-btn svg {
+    width: 14px;
+    height: 14px;
 }
-.task-content {
+.hide-tasks-btn:hover {
+    color: var(--accent);
+    background: rgba(212, 184, 76, 0.1);
+    border-color: rgba(212, 184, 76, 0.35);
+}
+.clear-all-tasks-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.15rem;
+    padding: 0.2rem 0.4rem 0.2rem 0.3rem;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: var(--transition);
+}
+.clear-all-tasks-btn svg {
+    width: 14px;
+    height: 14px;
+}
+.clear-all-tasks-btn:hover:not(:disabled) {
+    color: #e08a8a;
+    background: rgba(212, 122, 122, 0.12);
+    border-color: rgba(212, 122, 122, 0.35);
+}
+.clear-all-tasks-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+/* "Tasks" pill shown in the player while the task manager is hidden */
+.show-tasks-btn {
+    position: absolute;
+    top: 0.8rem;
+    right: 0.8rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.6rem;
+    border-radius: 999px;
+    border: 1px solid var(--glass-border);
+    background: rgba(0, 0, 0, 0.35);
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 0.74rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: var(--transition);
+}
+.show-tasks-btn[hidden] {
+    display: none;
+}
+.show-tasks-btn svg {
+    width: 14px;
+    height: 14px;
+    color: var(--accent);
+}
+.show-tasks-btn:hover {
+    color: var(--text-light);
+    border-color: var(--accent);
+    background: rgba(212, 184, 76, 0.12);
+}
+.show-tasks-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: rgba(212, 184, 76, 0.92);
+    color: var(--bg);
+    font-size: 0.66rem;
+    font-weight: 700;
+    line-height: 1;
+}
+.show-tasks-count[hidden] {
+    display: none;
+}
+.task-panel-title {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--accent);
+}
+.task-panel-title h2 {
+    font-size: 1.02rem;
+    font-weight: 600;
+    color: var(--text-light);
+    letter-spacing: 0.01em;
+}
+.task-count {
+    font-size: 0.7rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 999px;
+    padding: 0.15rem 0.55rem;
+    white-space: nowrap;
+}
+
+/* Quick add */
+.task-form {
     display: flex;
     gap: 0.5rem;
-    align-items: center;
+    margin: 0.8rem 0 0.7rem;
+}
+.task-form input[type="text"] {
     flex: 1;
+    min-width: 0;
+    max-width: none;
+    padding: 0.55rem 0.75rem;
+    font-size: 0.9rem;
+    background: rgba(0, 0, 0, 0.5);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius);
+    color: var(--text);
+}
+.task-form input[type="text"]::placeholder {
+    color: var(--text-muted);
+    opacity: 0.75;
+}
+.task-form input[type="text"]:focus {
+    border-color: var(--accent);
+}
+.task-form.is-invalid input[type="text"] {
+    border-color: #d47a7a;
+    animation: taskNudge 0.25s ease;
+}
+#add-task {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    padding: 0.55rem 0.85rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--accent);
+    background: rgba(212, 184, 76, 0.92);
+    color: var(--bg);
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+#add-task:hover {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow);
+}
+#add-task:active {
+    transform: translateY(0);
+}
+
+/* Task list */
+.task-list-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    padding-right: 0.2rem;
+    scrollbar-width: thin;
+    scrollbar-color: var(--accent) transparent;
+}
+.task-list-wrap::-webkit-scrollbar,
+.completed-list::-webkit-scrollbar {
+    width: 5px;
+}
+.task-list-wrap::-webkit-scrollbar-track,
+.completed-list::-webkit-scrollbar-track {
+    background: transparent;
+}
+.task-list-wrap::-webkit-scrollbar-thumb,
+.completed-list::-webkit-scrollbar-thumb {
+    background: rgba(212, 184, 76, 0.7);
+    border-radius: 4px;
+}
+.task-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+.task-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.55rem;
+    padding: 0.55rem 0.5rem 0.55rem 0.6rem;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: var(--transition);
+    animation: taskIn 0.18s ease both;
+}
+.task-item:hover {
+    background: rgba(0, 0, 0, 0.45);
+    border-color: rgba(212, 184, 76, 0.5);
+}
+.task-item.is-current {
+    background: rgba(212, 184, 76, 0.1);
+    border-color: var(--accent);
+    box-shadow: inset 3px 0 0 var(--accent);
+}
+.task-item.is-done {
+    cursor: default;
+    background: rgba(0, 0, 0, 0.22);
+    border-color: rgba(255, 255, 255, 0.06);
+}
+.task-item.is-done:hover {
+    border-color: rgba(255, 255, 255, 0.12);
+}
+.task-check {
+    flex: 0 0 auto;
+    width: 20px;
+    height: 20px;
+    margin-top: 1px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, 0.35);
+    background: transparent;
+    color: transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: var(--transition);
+}
+.task-check:hover {
+    border-color: var(--accent);
+    background: rgba(212, 184, 76, 0.14);
+}
+.task-check:focus-visible,
+.delete-task:focus-visible,
+#add-task:focus-visible,
+#toggle-completed:focus-visible,
+#clear-completed:focus-visible,
+.current-task-done:focus-visible,
+.hide-tasks-btn:focus-visible,
+.clear-all-tasks-btn:focus-visible,
+.show-tasks-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+.task-check svg {
+    width: 12px;
+    height: 12px;
+    opacity: 0;
+    transform: scale(0.5);
+    transition: var(--transition);
+}
+.task-item.is-done .task-check {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg);
+}
+.task-item.is-done .task-check svg {
+    opacity: 1;
+    transform: scale(1);
+}
+.task-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+button.task-body {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: none;
+    font-family: inherit;
+    text-align: left;
+    color: inherit;
+    cursor: pointer;
+}
+button.task-body:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+    border-radius: 4px;
+}
+.task-text {
+    font-size: 0.9rem;
+    line-height: 1.35;
+    color: var(--text);
+    overflow-wrap: anywhere;
+}
+.task-item.is-current .task-text {
+    color: var(--text-light);
+}
+.task-item.is-done .task-text {
+    color: var(--text-muted);
+    text-decoration: line-through;
+    opacity: 0.7;
+}
+.task-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    font-size: 0.7rem;
+    color: var(--text-muted);
 }
 .task-time {
-    font-size: 0.75rem;
-    opacity: 0.6;
+    opacity: 0.7;
+}
+.task-focus-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.05rem 0.45rem;
+    border-radius: 999px;
+    background: rgba(212, 184, 76, 0.18);
+    color: var(--accent);
+    font-size: 0.62rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+.task-focus-badge::before {
+    content: '';
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: taskPulse 1.8s ease-in-out infinite;
 }
 .delete-task {
+    flex: 0 0 auto;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0.55;
+    transition: var(--transition);
+}
+.delete-task svg {
+    width: 15px;
+    height: 15px;
+}
+.task-item:hover .delete-task,
+.delete-task:focus-visible {
+    opacity: 1;
+}
+.delete-task:hover {
+    color: #e08a8a;
+    background: rgba(212, 122, 122, 0.14);
+}
+
+/* Empty state */
+.task-empty {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 1.25rem 0.75rem;
+    min-height: 150px;
+    text-align: center;
+    font-size: 0.85rem;
+    line-height: 1.45;
+    color: var(--text-muted);
+}
+.task-empty[hidden] {
+    display: none;
+}
+.task-empty svg {
+    color: var(--accent);
+    opacity: 0.55;
+}
+
+/* Completed group */
+.task-completed {
+    flex-shrink: 0;
+    margin-top: 0.6rem;
+    padding-top: 0.55rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.task-completed[hidden] {
+    display: none;
+}
+.task-completed-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+#toggle-completed {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0;
     background: transparent;
     border: none;
     color: var(--text-muted);
-    font-size: 1.1rem;
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
     cursor: pointer;
-    padding: 0 0.2rem;
+    transition: var(--transition);
 }
-.delete-task:hover {
-    color: #d47a7a;
+#toggle-completed:hover {
+    color: var(--accent);
+}
+#toggle-completed .chevron {
+    transition: transform 0.2s ease;
+}
+#toggle-completed[aria-expanded="true"] .chevron {
+    transform: rotate(90deg);
+}
+#completed-count {
+    color: var(--accent);
+    font-weight: 600;
+}
+#clear-completed {
+    padding: 0.15rem 0.4rem;
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 0.74rem;
+    cursor: pointer;
+    transition: var(--transition);
+}
+#clear-completed:hover {
+    color: #e08a8a;
+    background: rgba(212, 122, 122, 0.12);
+}
+.completed-list {
+    margin-top: 0.45rem;
+    max-height: 150px;
+    overflow-y: auto;
+    padding-right: 0.15rem;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(212, 184, 76, 0.7) transparent;
+}
+.completed-list[hidden] {
+    display: none;
 }
 
-/* ---------- COLLAPSIBLE SECTIONS – minimal & muted (no glass, just faint lines) ---------- */
-.collapsible-section {
-    margin: 0.6rem 0;
-    text-align: left;
-    background: transparent;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-    padding-bottom: 0.3rem;
-}
-.collapsible-header {
-    cursor: pointer;
-    font-weight: 400;
-    color: var(--text-muted);
+/* ---------- CURRENT TASK PILL (inside the player) ---------- */
+.current-task {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.1rem 0;
-    font-size: 0.9rem;
-    letter-spacing: 0.02em;
-}
-.collapsible-header::before {
-    content: '▼';
-    font-size: 0.7rem;
-    transition: transform 0.2s;
-    opacity: 0.5;
-}
-.collapsible-section.collapsed .collapsible-header::before {
-    content: '▶';
-}
-.collapsible-content {
-    overflow: hidden;
-    transition: max-height 0.2s ease-out, opacity 0.2s ease-out;
-    max-height: 1000px;
-    opacity: 1;
-    background: transparent;
-}
-.collapsible-section.collapsed .collapsible-content {
-    max-height: 0;
-    opacity: 0;
-}
-
-/* Current task inside collapsible — light frosted touch */
-.current-task {
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.6rem;
+    margin-top: 0.9rem;
+    padding: 0.5rem 0.8rem;
     background: rgba(0, 0, 0, 0.3);
     backdrop-filter: blur(4px);
-    border: 1px solid var(--glass-border);
+    border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: var(--radius);
-    padding: 0.3rem 0.6rem;
+    transition: var(--transition);
+}
+.current-task[hidden] {
+    display: none;
+}
+.current-task.has-task {
+    border-color: rgba(212, 184, 76, 0.5);
+    background: rgba(212, 184, 76, 0.08);
+}
+.current-task-label {
+    flex-shrink: 0;
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+}
+.current-task-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 0.88rem;
     color: var(--text-muted);
-    margin: 0.2rem 0;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+.current-task.has-task .current-task-text {
+    color: var(--text-light);
+}
+.current-task-done {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid rgba(212, 184, 76, 0.55);
+    background: rgba(212, 184, 76, 0.12);
+    color: var(--accent);
+    font-family: inherit;
+    font-size: 0.7rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+.current-task-done[hidden] {
+    display: none;
+}
+.current-task-done:hover {
+    background: var(--accent);
+    color: var(--bg);
+    border-color: var(--accent);
+}
+.current-task-done svg {
+    width: 12px;
+    height: 12px;
+}
+
+@keyframes taskIn {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+@keyframes taskPulse {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.35;
+    }
+}
+@keyframes taskNudge {
+    0%, 100% {
+        transform: translateX(0);
+    }
+    25% {
+        transform: translateX(-3px);
+    }
+    75% {
+        transform: translateX(3px);
+    }
 }
 
 #pomodoro-count {
-    color: var(--accent);
+    display: inline-flex;
+    align-items: center;
+    align-self: center;
+    gap: 0.45rem;
+    margin-top: 0.55rem;
+    padding: 0.22rem 0.3rem 0.22rem 0.6rem;
+    background: rgba(212, 184, 76, 0.08);
+    border: 1px solid rgba(212, 184, 76, 0.26);
+    border-radius: 999px;
+    color: var(--text-muted);
+    font-size: 0.73rem;
     font-weight: 500;
-    margin-top: 0.3rem;
+    letter-spacing: 0.02em;
+    line-height: 1.2;
+    transition: var(--transition);
+}
+#pomodoro-count:hover {
+    border-color: rgba(212, 184, 76, 0.45);
+    background: rgba(212, 184, 76, 0.12);
+}
+.pomodoro-count-icon {
+    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
+    color: var(--accent);
+}
+.pomodoro-count-label {
+    white-space: nowrap;
+}
+.pomodoro-count-value {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.45rem;
+    height: 1.45rem;
+    padding: 0 0.4rem;
+    border-radius: 999px;
+    background: rgba(212, 184, 76, 0.92);
+    color: var(--bg);
+    font-size: 0.78rem;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+#alerts {
+    margin-top: 0.35rem;
+    font-size: 0.78rem;
+    color: #e08a8a;
+}
+#alerts:empty {
+    display: none;
 }
 
 /* ---------- FOOTER (acrylic glass) ---------- */
@@ -418,6 +1103,38 @@ li:hover {
     font-size: 0.7rem;
 }
 
+/* ---------- FOCUS MODE: compact player + shrunken header/footer ---------- */
+.container.tasks-hidden #app {
+    min-height: 350px;
+}
+.container.tasks-hidden .app-header,
+.container.tasks-hidden .site-footer {
+    width: 100%;
+    max-width: 520px;
+    margin-left: auto;
+    margin-right: auto;
+}
+.container.tasks-hidden .app-header {
+    padding: 0.4rem 0.9rem;
+}
+.container.tasks-hidden .app-header h1 {
+    font-size: 1.02rem;
+    gap: 0.35rem;
+}
+.container.tasks-hidden .app-header img {
+    width: 20px;
+    height: 20px;
+}
+.container.tasks-hidden .site-footer {
+    justify-content: center;
+    padding: 0.3rem 0.9rem;
+    font-size: 0.7rem;
+    color: var(--text-muted);
+}
+.container.tasks-hidden .site-footer .footer-left:last-child {
+    display: none;
+}
+
 /* ---------- MINIMAL FROSTED GLASS BACKGROUND CHANGER ---------- */
 #background-changer {
     position: fixed;
@@ -451,7 +1168,43 @@ li:hover {
 
 
 /* ---------- RESPONSIVE ---------- */
+@media (max-width: 880px) {
+    .workspace {
+        grid-template-columns: 1fr;
+    }
+    #app,
+    .container.tasks-hidden #app {
+        min-height: 0;
+    }
+    #app {
+        padding-top: 3rem;
+    }
+    .task-panel {
+        max-height: none;
+    }
+    .task-list-wrap {
+        max-height: 45vh;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .task-item,
+    .task-focus-badge::before,
+    .task-form.is-invalid input[type="text"] {
+        animation: none;
+    }
+}
+
 @media (max-width: 600px) {
+    .task-panel {
+        padding: 0.85rem;
+    }
+    .task-form {
+        gap: 0.4rem;
+    }
+    #add-task {
+        padding: 0.55rem 0.7rem;
+    }
     .app-header {
         flex-direction: column;
         align-items: flex-start;
@@ -471,6 +1224,13 @@ li:hover {
     .button-group button {
         min-width: 80px;
         padding: 0.4rem 0.8rem;
+    }
+    .button-group #toggle-timer,
+    .button-group #reset,
+    .button-group #toggle-music {
+        min-width: 42px;
+        width: 42px;
+        padding: 0.4rem;
     }
     .site-footer {
         flex-direction: column;

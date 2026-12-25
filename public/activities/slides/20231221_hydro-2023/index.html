@@ -28,7 +28,32 @@
         }
 
     </style>
-</noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.0/dist/katex.min.css" integrity="sha384-Xi8rHCmBmhbuyyhbI88391ZKP2dmfnOl4rT9ZfRI7mLTdk1wblIUnrIq35nqwEvC" crossorigin="anonymous">
+</noscript><script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag() { dataLayer.push(arguments); }
+
+  gtag('consent', 'default', {
+    'ad_storage': 'denied',
+    'ad_user_data': 'denied',
+    'ad_personalization': 'denied',
+    'analytics_storage': 'denied',
+    'wait_for_update': 1000
+  });
+
+  
+
+  try {
+    var cmSaved = JSON.parse(localStorage.getItem('cm-consent') || 'null');
+    if (cmSaved && (cmSaved.analytics_storage === 'granted' || cmSaved.analytics_storage === 'denied')) {
+      gtag('consent', 'update', {
+        'ad_storage': 'denied',
+        'ad_user_data': 'denied',
+        'ad_personalization': 'denied',
+        'analytics_storage': cmSaved.analytics_storage
+      });
+    }
+  } catch (e) {   }
+</script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.0/dist/katex.min.css" integrity="sha384-Xi8rHCmBmhbuyyhbI88391ZKP2dmfnOl4rT9ZfRI7mLTdk1wblIUnrIq35nqwEvC" crossorigin="anonymous">
 <link rel="stylesheet" href="/fonts/font-family.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.0/dist/katex.min.js" integrity="sha384-X/XCfMm41VSsqRNQgDerQczD69XqmjOOOwYQvr/uuC+j4OPoNhVgjdGFwhvN02Ja" crossorigin="anonymous"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.0/dist/contrib/auto-render.min.js" integrity="sha384-+XBljXPPiv+OzfbB3cVmLHf4hdUFHlWNZN5spNQ7rmHTXpd7WvJum6fIACpNNfIR" crossorigin="anonymous"></script>
@@ -351,7 +376,102 @@ if (!doNotTrack) {
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 6" fill="currentColor">
         <path d="M12 6H0l6-6z" />
     </svg>
-</a>
+</a><div id="consent-banner" role="dialog" aria-modal="false" aria-labelledby="consent-banner-text" hidden>
+  <p id="consent-banner-text">
+    This site uses Google Analytics cookies to understand which pages are
+    read most, no ads, no profiling; see the <a href="/privacy/">privacy&nbsp;policy</a>.<br />
+    <strong>May I collect anonymous usage statistics?</strong>
+  </p>
+  <div class="consent-actions">
+    <button id="consent-decline" type="button" class="consent-btn">Decline</button>
+    <button id="consent-accept" type="button" class="consent-btn">Allow</button>
+  </div>
+</div>
+
+<style>
+  #consent-banner {
+    position: fixed;
+    bottom: 1rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 999;
+    box-sizing: border-box;
+    width: min(92vw, 34rem);
+    padding: 1rem 1.25rem;
+    background: var(--theme, #fff);
+    color: var(--secondary, #333);
+    border: 1px solid var(--tertiary, #ccc);
+    border-radius: 10px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+    font-size: 0.86rem;
+    line-height: 1.55;
+    text-align: center;
+  }
+  #consent-banner[hidden] { display: none; }
+  #consent-banner a { color: var(--primary, #08f); text-decoration: underline; }
+  #consent-banner .consent-actions {
+    display: flex;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-top: 0.85rem;
+  }
+  #consent-banner .consent-btn {
+    flex: 0 0 auto;
+    min-width: 7rem;
+    padding: 0.5rem 1.1rem;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    border-radius: 999px;
+    border: 1px solid var(--primary, #333);
+    background: var(--primary, #333);
+     
+    color: var(--theme, #fff);
+  }
+   
+  #consent-banner .consent-btn:hover { opacity: 0.85; }
+  #consent-banner .consent-btn:focus-visible {
+    outline: 2px solid var(--secondary, #333);
+    outline-offset: 2px;
+  }
+  @media (max-width: 480px) {
+    #consent-banner { bottom: 0.5rem; }
+    #consent-banner .consent-btn { min-width: 6rem; }
+  }
+</style>
+
+<script>
+  (function () {
+    var KEY = 'cm-consent';
+    var banner = document.getElementById('consent-banner');
+    if (!banner) return;
+
+    function setConsent(choice) {
+      try {
+        localStorage.setItem(KEY, JSON.stringify({ analytics_storage: choice }));
+      } catch (e) {   }
+      if (typeof gtag === 'function') {
+        gtag('consent', 'update', {
+          'ad_storage': 'denied',
+          'ad_user_data': 'denied',
+          'ad_personalization': 'denied',
+          'analytics_storage': choice
+        });
+      }
+      banner.hidden = true;
+    }
+
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {   }
+    if (!saved || !saved.analytics_storage) {
+      banner.hidden = false;
+    }
+
+    document.getElementById('consent-accept').addEventListener('click', function () { setConsent('granted'); });
+    document.getElementById('consent-decline').addEventListener('click', function () { setConsent('denied'); });
+  })();
+</script>
+
 
 <script>
     let menu = document.getElementById('menu')
