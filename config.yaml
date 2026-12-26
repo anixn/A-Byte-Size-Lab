@@ -84,6 +84,26 @@ languages:
           name: Drought Dashboard
           url: https://drought.ankitdeshmukh.com
           weight: 62
+        - identifier: chromatica-pro
+          parent: tools
+          name: Chromatica Pro
+          url: /projects/colorpicker/index.html
+          weight: 63
+        - identifier: pomodoro-timer
+          parent: tools
+          name: Pomodoro Timer
+          url: /projects/pomodoro/index.html
+          weight: 64
+        - identifier: mermaid-diagram-studio
+          parent: tools
+          name: Mermaid Diagram Studio
+          url: /projects/mermaid/index.html
+          weight: 65
+        - identifier: pomodoro-writer
+          parent: tools
+          name: Pomodoro Writer
+          url: /projects/PomodoroWriter/index.html
+          weight: 66
         - identifier: activities
           name: Activities
           url: /activities/
