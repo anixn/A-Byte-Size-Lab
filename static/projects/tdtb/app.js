@@ -496,35 +496,10 @@
   }
 
   /* ------------------------------------------------------------------------
-     Starter plan (first launch / "Restore starter plan")
+     Starter plan — website build: no preloaded data, first launch starts empty
      ------------------------------------------------------------------------ */
   function seedTasks() {
-    const today = todayKey();
-    const tomorrow = addDaysKey(today, 1);
-    const after = addDaysKey(today, 2);
-    const now = Date.now();
-    const rows = [
-      { title: 'Morning review & inbox triage', date: today, start: 8 * 60, duration: 30, color: 'blue', done: true, completedAt: now - 45 * 60 * 1000 },
-      { title: 'Deep work — ship the launch draft', date: today, start: 9 * 60, duration: 90, color: 'green' },
-      { title: 'Stand-up with the team', date: today, start: 11 * 60, duration: 30, color: 'blue' },
-      { title: 'Design review — v2 dashboard', date: today, start: 13 * 60 + 30, duration: 90, color: 'yellow' },
-      { title: 'Reply to pending emails', date: today, start: 16 * 60, duration: 45, color: 'gray' },
-      { title: 'Plan the day & triage inbox', date: tomorrow, start: 9 * 60 + 30, duration: 45, color: 'blue' },
-      { title: 'Client presentation prep', date: tomorrow, start: 11 * 60, duration: 90, color: 'red' },
-      { title: 'Build sprint — core flow', date: tomorrow, start: 14 * 60, duration: 90, color: 'green' },
-      { title: 'Renew domain & SSL certificates', date: after, start: 10 * 60, duration: 60, color: 'red' },
-      { title: 'Book annual health checkup', date: after, start: 12 * 60 + 30, duration: 45, color: 'yellow' },
-      { title: 'Research a backup laptop', date: after, start: 15 * 60 + 30, duration: 45, color: 'gray' },
-      { title: 'Read "Make Time" notes', place: 'inbox', color: 'gray' },
-      { title: 'Update portfolio case study', place: 'inbox', dueDate: addDaysKey(today, 4), color: 'gray' },
-      { title: 'Buy a new desk lamp', place: 'inbox', dueDate: addDaysKey(today, 9), color: 'gray' }
-    ];
-    return rows.map((row, index) => normalizeTask({
-      ...row,
-      id: uid(),
-      createdAt: now - (rows.length - index) * 60000,
-      order: index + 1
-    }, index));
+    return [];
   }
 
   /* ------------------------------------------------------------------------
