@@ -169,6 +169,13 @@ A collection of interactive tools I've built and the essential software I use da
     <div class="app-title">Pomodoro Writer</div>
     <div class="app-description">Distraction‑free writing environment with built‑in Pomodoro timer.</div>
   </a>
+
+  <!-- App 5 -->
+  <a href="/projects/tdtb/index.html" target="_blank" rel="noopener" class="app-card" title="TDTB — To do, Time Blocked">
+    <img src="/projects/tdtb/icons/icon-192.png" alt="TDTB" class="app-icon" />
+    <div class="app-title">TDTB</div>
+    <div class="app-description">Local‑first to‑do list &amp; three‑day timeboard with a pixel grove that grows as you focus.</div>
+  </a>
 </div>
 
 <hr />

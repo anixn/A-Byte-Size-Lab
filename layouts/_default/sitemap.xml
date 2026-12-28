@@ -23,4 +23,11 @@
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
+  <!-- TDTB static PWA (projects/tdtb) -->
+  <url>
+    <loc>{{ .Site.BaseURL }}projects/tdtb/</loc>
+    <lastmod>{{ now.Format "2006-01-02T15:04:05-07:00" | safeHTML }}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
 </urlset>

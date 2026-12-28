@@ -1,0 +1,49 @@
+{
+  "name": "TDTB — To do, time blocked",
+  "short_name": "TDTB",
+  "description": "A minimal, local-first to-do list and three-track timeboard with drag-to-draw blocks, an Inbox calendar, OneDrive JSON sync, and a pixel grove that grows a tree for every completed 25+ minute block.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#f0f0f0",
+  "theme_color": "#f0f0f0",
+  "categories": ["productivity", "utilities"],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Quick add task",
+      "short_name": "Quick add",
+      "description": "Open TDTB with the quick-add dialog ready",
+      "url": "./?quick=1",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}
