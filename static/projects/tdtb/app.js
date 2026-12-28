@@ -42,6 +42,9 @@
   const GROVE_LEVEL_SIZE = 5;
   const CAT_NAME_DEFAULT = 'Chai';
   const CAT_PREFS_KEY = 'tdtb.cat.prefs.v1';
+  // Appearance is device-local (not part of the synced state). Graphite (dark) is the default.
+  const THEME_KEY = 'tdtb.theme.v1';
+  const THEME_COLORS = { dark: '#17181b', light: '#f0f0f0' };
 
   const DAYS_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const DAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -50,11 +53,13 @@
 
   const TIMED_LANES = ['today', 'tomorrow', 'after'];
   // One colour per lane: three green shades (Chartreuse Moss family) and charcoal grey for Inbox.
+  // Lane colours are CSS custom properties so they follow the active theme
+  // (see --lane-* in styles.css: softer greens on the light sheet, lifted on graphite).
   const LANES = {
-    today:    { label: 'Daily',              short: 'Daily',     color: '#8daa3d', deep: '#5b7422' },
-    tomorrow: { label: 'Tomorrow',           short: 'Tomorrow',  color: '#4e8c4a', deep: '#2f6630' },
-    after:    { label: 'Day after tomorrow', short: 'Day after', color: '#2e6a52', deep: '#1b4a38' },
-    inbox:    { label: 'Inbox',              short: 'Inbox',     color: '#5f5f66', deep: '#3a3a41' }
+    today:    { label: 'Daily',              short: 'Daily',     color: 'var(--lane-today)',    deep: 'var(--lane-today-deep)' },
+    tomorrow: { label: 'Tomorrow',           short: 'Tomorrow',  color: 'var(--lane-tomorrow)', deep: 'var(--lane-tomorrow-deep)' },
+    after:    { label: 'Day after tomorrow', short: 'Day after', color: 'var(--lane-after)',    deep: 'var(--lane-after-deep)' },
+    inbox:    { label: 'Inbox',              short: 'Inbox',     color: 'var(--lane-inbox)',    deep: 'var(--lane-inbox-deep)' }
   };
 
   // Grove tree tint keys (pixel art). Tasks no longer pick a colour; these legacy
@@ -529,7 +534,8 @@
     format: state.settings.timeFormat === '12' ? '12' : '24',
     lastDayKey: todayKey(),
     boardLane: 'today',      // daily / tomorrow / after: the day shown on small single-lane screens
-    tasksOpen: false         // to-do drawer (small screens only)
+    tasksOpen: false,        // to-do drawer (small screens only)
+    theme: readStoredTheme() // 'dark' (graphite, default) or 'light'
   };
 
   const mobileQuery = window.matchMedia ? window.matchMedia('(max-width: 780px)') : { matches: false };
@@ -581,6 +587,7 @@
     els.liveClock = $('#liveClock');
     els.nowBtn = $('#nowBtn');
     els.formatToggle = $('#formatToggle');
+    els.themeToggle = $('#themeToggle');
     els.quickAddBtn = $('#quickAddBtn');
     els.menuBtn = $('#menuBtn');
     els.menuPanel = $('#menuPanel');
@@ -1583,6 +1590,31 @@
     els.formatToggle.textContent = is24 ? '24H' : '12H';
     const other = is24 ? '12-hour' : '24-hour';
     els.formatToggle.setAttribute('aria-label', `Switch to ${other} time`);
+  }
+
+  function readStoredTheme() {
+    try { return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark'; }
+    catch (err) { return 'dark'; }
+  }
+
+  function applyTheme(theme, persist = false) {
+    const next = theme === 'light' ? 'light' : 'dark';
+    ui.theme = next;
+    document.documentElement.dataset.theme = next;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', THEME_COLORS[next]);
+    const label = next === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
+    if (els.themeToggle) {
+      els.themeToggle.setAttribute('aria-label', label);
+      els.themeToggle.setAttribute('title', label);
+    }
+    if (persist) {
+      try { localStorage.setItem(THEME_KEY, next); } catch (err) { /* theme still applies for this tab */ }
+    }
+  }
+
+  function toggleTheme() {
+    applyTheme(ui.theme === 'light' ? 'dark' : 'light', true);
   }
 
   function renderAll() {
@@ -7281,6 +7313,7 @@
     });
     els.nowBtn.addEventListener('click', jumpToNow);
     els.formatToggle.addEventListener('click', toggleTimeFormat);
+    if (els.themeToggle) els.themeToggle.addEventListener('click', toggleTheme);
 
     els.menuBtn.addEventListener('click', (event) => {
       event.stopPropagation();
@@ -7531,6 +7564,7 @@
 
   function init() {
     cacheEls();
+    applyTheme(ui.theme);
     loadGroveAssets();
     buildDurationOptions();
     HOUR_H = computeHourH();

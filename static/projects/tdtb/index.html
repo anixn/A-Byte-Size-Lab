@@ -1,12 +1,18 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f0f0f0">
+  <meta name="theme-color" content="#17181b">
   <meta name="description" content="TDTB — a local-first to-do list and three-track timeboard for planning today, tomorrow, and the time-blocked things that have no date.">
-  <meta name="color-scheme" content="light">
+  <meta name="color-scheme" content="dark light">
   <title>TDTB — To do, time blocked</title>
+  <script>
+    /* Apply the saved theme before first paint. Graphite (dark) is the default. */
+    try {
+      document.documentElement.dataset.theme = localStorage.getItem('tdtb.theme.v1') === 'light' ? 'light' : 'dark';
+    } catch (err) { /* keep the default graphite theme */ }
+  </script>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -67,6 +73,10 @@
           <svg class="icon" aria-hidden="true"><use href="#i-now"></use></svg><span>Now</span>
         </button>
         <button class="ctl-btn ctl-format" id="formatToggle" type="button" aria-label="Switch to 12-hour time">24H</button>
+        <button class="ctl-btn theme-toggle" id="themeToggle" type="button" aria-label="Switch to light theme" title="Switch to light theme">
+          <svg class="icon theme-icon-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
+          <svg class="icon theme-icon-moon" aria-hidden="true"><use href="#i-moon"></use></svg>
+        </button>
         <button class="grove-btn" id="groveBtn" type="button" aria-label="Open your pixel grove">
           <svg class="grove-pixel" viewBox="0 0 16 16" width="18" height="18" shape-rendering="crispEdges" aria-hidden="true">
             <rect x="7" y="11" width="2" height="4" fill="#4f641c"/><rect x="6" y="14" width="4" height="1" fill="#233324"/>
