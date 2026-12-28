@@ -27,8 +27,6 @@
     <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
     <symbol id="i-sunrise" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v8m0 0 3-3m-3 3L9 7"/><path d="M4.93 10.93l1.41 1.41M19.07 10.93l-1.41 1.41M2 18h2M20 18h2M16 18a4 4 0 0 0-8 0M2 22h20"/></symbol>
     <symbol id="i-calendar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/><path d="M9.5 15.5h5.5M12.8 13.2l2.3 2.3-2.3 2.3"/></symbol>
-    <symbol id="i-zap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></symbol>
-    <symbol id="i-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></symbol>
     <symbol id="i-more" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></symbol>
@@ -53,15 +51,6 @@
     </symbol>
   </svg>
 
-  <!-- Atmosphere -->
-  <div class="ambient" aria-hidden="true">
-    <span class="orb orb-a"></span>
-    <span class="orb orb-b"></span>
-    <span class="orb orb-c"></span>
-    <span class="orb orb-d"></span>
-  </div>
-  <div class="texture" aria-hidden="true"></div>
-
   <div class="app" id="app">
     <div class="tasks-backdrop" id="tasksBackdrop" aria-hidden="true"></div>
     <header class="topbar">
@@ -73,7 +62,6 @@
       </div>
 
       <div class="topbar-right">
-        <div class="header-date" id="headerDate">Saturday, 26 December</div>
         <span class="live-clock" aria-label="Local time"><i aria-hidden="true"></i><b id="liveClock">--:--</b></span>
         <button class="ctl-btn" id="nowBtn" type="button" aria-label="Jump to the current time">
           <svg class="icon" aria-hidden="true"><use href="#i-now"></use></svg><span>Now</span>
@@ -142,12 +130,6 @@
           </div>
         </div>
 
-        <button class="add-trigger" id="addTrigger" type="button" aria-label="Add a task — shortcut Q">
-          <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>
-          <span>Add a task…</span>
-          <kbd>Q</kbd>
-        </button>
-
         <div class="tasks-scroll" id="tasksScroll"></div>
 
         <footer class="tasks-foot" aria-label="Today's load">
@@ -185,27 +167,18 @@
               <div class="lane-title-row"><span class="lane-mark" aria-hidden="true"></span><h2>Daily</h2></div>
               <p class="lane-sub" id="subToday">Today</p>
             </div>
-            <button class="lane-add" type="button" data-add-lane="today" aria-label="Add a block to Daily">
-              <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>
-            </button>
           </div>
           <div class="lane-head lane-head-tomorrow">
             <div class="lane-head-main">
               <div class="lane-title-row"><span class="lane-mark" aria-hidden="true"></span><h2>Tomorrow</h2></div>
               <p class="lane-sub" id="subTomorrow">Tomorrow</p>
             </div>
-            <button class="lane-add" type="button" data-add-lane="tomorrow" aria-label="Add a block to Tomorrow">
-              <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>
-            </button>
           </div>
           <div class="lane-head lane-head-after">
             <div class="lane-head-main">
               <div class="lane-title-row"><span class="lane-mark" aria-hidden="true"></span><h2 title="Day after tomorrow"><span class="lane-long">Day after tomorrow</span><span class="lane-short">Day after</span></h2></div>
               <p class="lane-sub" id="subAfter">Wed, 30 Dec</p>
             </div>
-            <button class="lane-add" type="button" data-add-lane="after" aria-label="Add a block to Day after tomorrow">
-              <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>
-            </button>
           </div>
         </div>
 

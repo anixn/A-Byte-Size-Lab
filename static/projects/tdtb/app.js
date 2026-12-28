@@ -578,7 +578,6 @@
 
   function cacheEls() {
     els.app = $('#app');
-    els.headerDate = $('#headerDate');
     els.liveClock = $('#liveClock');
     els.nowBtn = $('#nowBtn');
     els.formatToggle = $('#formatToggle');
@@ -599,7 +598,6 @@
     els.tasksToggleCount = $('#tasksToggleCount');
     els.tasksBackdrop = $('#tasksBackdrop');
     els.topbar = $('.topbar');
-    els.addTrigger = $('#addTrigger');
     els.filterGroup = $('#filterGroup');
     els.tasksScroll = $('#tasksScroll');
     els.progressFill = $('#progressFill');
@@ -1426,7 +1424,6 @@
         <div class="task-meta"><span class="meta-dot ${dot}"></span><span class="meta-lane">${laneLabel}</span>${clock}</div>
       </div>
       <div class="task-actions">
-        <button class="task-action" type="button" draggable="false" data-action="edit" aria-label="${esc(`Edit ${task.title}`)}">${icon('edit')}</button>
         <button class="task-action" type="button" draggable="false" data-action="delete" aria-label="${esc(`Delete ${task.title}`)}">${icon('trash')}</button>
       </div>
     </article>`;
@@ -1447,8 +1444,7 @@
     return `<div class="empty">
       <span class="empty-icon">${icon('check')}</span>
       <p class="empty-title">Nothing on your list.</p>
-      <p class="empty-text">Press Q to add the first thing.</p>
-      <button class="btn btn-ghost" type="button" data-action="open-quick-add">${icon('plus')}<span>Add a task</span></button>
+      <p class="empty-text">Use <b>Add task</b> in the top bar, or press <b>Q</b>.</p>
     </div>`;
   }
 
@@ -1571,11 +1567,6 @@
     els.progressPlanned.textContent = `${fmtDur(planned)} planned`;
   }
 
-  function updateHeaderDate() {
-    const now = new Date();
-    els.headerDate.textContent = `${DAYS_LONG[now.getDay()]}, ${now.getDate()} ${MONTHS_LONG[now.getMonth()]}`;
-  }
-
   function updateLaneSubs() {
     const today = todayKey();
     els.subToday.textContent = `Today · ${fmtDateShort(today)}`;
@@ -1596,7 +1587,6 @@
 
   function renderAll() {
     HOUR_H = computeHourH();
-    updateHeaderDate();
     updateLaneSubs();
     syncFormatControls();
     renderTimelineBase();
@@ -1900,9 +1890,6 @@
         break;
       case 'clear-completed':
         clearCompleted();
-        break;
-      case 'open-quick-add':
-        openTaskModal();
         break;
       default:
         break;
@@ -4502,7 +4489,12 @@
     leave: ['Oh\u2026 okay. I will go sit over there.', 'Sad face\u2026 call me back soon, okay?', 'Mrrp\u2026 going away for a little while.', 'Fine. I will be in my sad corner.'],
     back: ['I came back! Did you miss me?', 'Mrrp! I am back, and my sad face is gone.', 'You called! I ran the whole way.'],
     focusDone: ['Focus complete! You did 25 minutes. I am so proud!', 'Ding! Focus nap done. Stretch, sip water, you earned it.', '25 minutes of focus! My purr worked, right?'],
-    focusCancel: ['Mrrp? Okay, nap cancelled. I am up.', 'Up already? Fine, I am awake.']
+    focusCancel: ['Mrrp? Okay, nap cancelled. I am up.', 'Up already? Fine, I am awake.'],
+    soundHint: [
+      'Psst \u2014 I can purr out loud too. Turn Sound on in the Pet panel.',
+      'I have a voice, you know. Open the Pet panel and switch Sound on to hear me.',
+      'Sound is off. Click Pet \u2192 Sound if you would like to hear my meows.'
+    ]
   };
 
   const CAT_MOODS = {
@@ -4554,11 +4546,14 @@
   }
 
   function loadCatPrefs() {
-    const prefs = { sound: true, roam: true, focusPurr: true, away: false, focusEndsAt: 0, returnX: -1 };
+    const prefs = { sound: false, soundChosen: false, roam: true, focusPurr: true, away: false, focusEndsAt: 0, returnX: -1 };
     try {
       const raw = JSON.parse(localStorage.getItem(CAT_PREFS_KEY) || 'null');
       if (raw && typeof raw === 'object') {
-        prefs.sound = raw.sound !== false;
+        // Sound is off by default. Only an explicit choice made in the Pet panel (soundChosen) turns it on;
+        // older saves written while sound was still default-on are treated as "not chosen" and start quiet.
+        prefs.soundChosen = raw.soundChosen === true;
+        prefs.sound = prefs.soundChosen && raw.sound === true;
         prefs.roam = raw.roam !== false;
         prefs.focusPurr = raw.focusPurr !== false;
         prefs.away = raw.away === true;
@@ -4574,7 +4569,7 @@
 
   // Device-local: sound, roam, the constant focus-nap purr, whether the cat is away (and where to bring it back), and a running focus nap's end time.
   function saveCatPrefs() {
-    const data = { sound: cat.prefs.sound, roam: cat.prefs.roam, focusPurr: cat.prefs.focusPurr !== false, away: Boolean(cat.prefs.away) };
+    const data = { sound: cat.prefs.sound, soundChosen: Boolean(cat.prefs.soundChosen), roam: cat.prefs.roam, focusPurr: cat.prefs.focusPurr !== false, away: Boolean(cat.prefs.away) };
     if (data.away && cat.prefs.returnX >= 0) data.returnX = Math.round(cat.prefs.returnX * 1000) / 1000;
     if (cat.focus && cat.focus.endsAt > Date.now()) data.focusEndsAt = cat.focus.endsAt;
     try { localStorage.setItem(CAT_PREFS_KEY, JSON.stringify(data)); } catch (err) { /* ignore */ }
@@ -4593,6 +4588,7 @@
     pendingLevelUp: null, lastThink: '', lastLine: '',
     away: false, leave: null, focus: null, pendingFocusParty: false,
     factIdx: 0, factBags: {}, lastFact: '', lastFactCat: '', nextFactAt: 0, factsShown: 0,
+    nextSoundHintAt: 0, soundHintsShown: 0,
     prefs: loadCatPrefs(),
     audio: { ctx: null, master: null, raw: {}, buffers: {}, loading: {}, failed: {}, purr: null, purrLoop: null, unlocked: false },
     panelOpen: false, lastPanelCd: 0, lastMood: '',
@@ -5771,6 +5767,21 @@
     return true;
   }
 
+  // While sound is off, once in a while Chai drops a quiet tip that sound can be switched on in the Pet panel.
+  // The next tip is pushed out every time, and none appear once sound is on.
+  function catShowSoundHint(now = performance.now(), force = false) {
+    if (cat.prefs.sound) return false;
+    if (!cat.ready || cat.reduced || cat.away || cat.focus || cat.state === 'leave' || cat.state === 'away') return false;
+    if (!force && now < cat.nextSoundHintAt) return false;
+    const text = pickLine(CAT_LINES.soundHint);
+    cat.nextSoundHintAt = now + catRand(150000, 300000);
+    cat.nextMuseAt = Math.max(cat.nextMuseAt || 0, now + 6500);
+    cat.nextFactAt = Math.max(cat.nextFactAt || 0, now + 9500);
+    speakCat(text, 6200, { silent: true, kicker: 'Tip' });
+    cat.soundHintsShown += 1;
+    return true;
+  }
+
   /* ---------- Cat state machine ---------- */
   function setState(name, durMs = 0, now = performance.now()) {
     if (cat.state === 'hunt' && name !== 'hunt') cancelCatHunt();
@@ -6368,7 +6379,11 @@
     switch (cat.state) {
       case 'idle':
         catAutoMeow(now);
-        // A fact or musing surfaces between activities, waiting for any current bubble to finish.
+        // A sound tip (only while sound is off), then a fact or musing, surfaces between activities and waits for any current bubble to finish.
+        if (!cat.prefs.sound && now >= cat.nextSoundHintAt) {
+          if (now >= cat.bubbleUntil) catShowSoundHint(now);
+          else cat.nextSoundHintAt = now + 1200;
+        }
         if (now >= cat.nextFactAt) {
           if (now >= cat.bubbleUntil) catShowFact(now);
           else cat.nextFactAt = now + 1200;
@@ -6966,6 +6981,7 @@
     if (els.catSoundToggle) els.catSoundToggle.addEventListener('click', () => {
       unlockCatAudio();
       cat.prefs.sound = !cat.prefs.sound;
+      cat.prefs.soundChosen = true;
       saveCatPrefs();
       if (cat.prefs.sound) {
         startCatPurr(1400, 0.3);
@@ -6974,6 +6990,7 @@
       } else {
         stopCatPurr(0.1);
         stopFocusPurr(0.15);
+        cat.nextSoundHintAt = performance.now() + catRand(45000, 90000);
       }
       updatePetUI();
     });
@@ -7119,6 +7136,7 @@
     cat.nextMuseAt = now + catRand(9000, 15000);
     cat.nextMeowAt = now + catRand(7000, 13000);
     cat.nextFactAt = now + catRand(11000, 17000);
+    cat.nextSoundHintAt = now + catRand(35000, 60000);
     cat.factIdx = Math.floor(Math.random() * CAT_FACT_ORDER.length);
     if (els.catPet) els.catPet.hidden = true;
     if (els.petPanel) els.petPanel.hidden = true;
@@ -7154,6 +7172,8 @@
           bubbleKicker: bubbleOn ? cat.bubbleKicker : '',
           fact: cat.lastFact, factCategory: cat.lastFactCat, factsShown: cat.factsShown,
           nextFactIn: Math.max(0, Math.round(cat.nextFactAt - now)),
+          soundHintsShown: cat.soundHintsShown,
+          nextSoundHintIn: cat.prefs.sound ? 0 : Math.max(0, Math.round(cat.nextSoundHintAt - now)),
           away: cat.away, leaving: cat.state === 'leave', focus: Boolean(cat.focus),
           hover: Boolean(cat.hover), bubbleLeft: Math.max(0, Math.round(cat.bubbleUntil - now)),
           focusRemaining: catFocusRemaining(), focusDone: state.cat.focus,
@@ -7167,7 +7187,7 @@
             return pose ? { x: Math.round(pose.x), y: Math.round(pose.y), sad: Boolean(pose.sad), sheet: pose.sheet, facing: pose.facing } : null;
           })(),
           focusPurrPlaying: Boolean(cat.audio && cat.audio.purrLoop),
-          prefs: { sound: cat.prefs.sound, roam: cat.prefs.roam, focusPurr: cat.prefs.focusPurr !== false, away: Boolean(cat.prefs.away) }
+          prefs: { sound: cat.prefs.sound, soundChosen: Boolean(cat.prefs.soundChosen), roam: cat.prefs.roam, focusPurr: cat.prefs.focusPurr !== false, away: Boolean(cat.prefs.away) }
         };
       },
       pet: () => petCat(),
@@ -7188,6 +7208,7 @@
       away: () => catGoAway(),
       back: () => catComeBack(),
       fact: () => catShowFact(performance.now(), true),
+      soundHint: () => catShowSoundHint(performance.now(), true),
       openPanel: () => openPetPanel(),
       closePanel: () => closePetPanel(),
       force: (name) => {
@@ -7245,9 +7266,8 @@
      Wiring
      ------------------------------------------------------------------------ */
   function bindEvents() {
-    // Header
+    // Header — the top-bar Add task button is the single explicit way to add a task.
     els.quickAddBtn.addEventListener('click', () => openTaskModal({ mode: 'create' }));
-    els.addTrigger.addEventListener('click', () => openTaskModal({ mode: 'create' }));
     els.groveBtn.addEventListener('click', () => openGrove(false));
     els.groveDialog.addEventListener('click', (event) => { if (event.target === els.groveDialog) closeGrove(); });
     els.groveDialog.addEventListener('close', () => { stopGroveLoop(); grove.celebrateId = null; });
@@ -7330,12 +7350,7 @@
       });
     }
 
-    // Lane add buttons
-    document.querySelectorAll('[data-add-lane]').forEach((btn) => {
-      btn.addEventListener('click', () => openTaskModal({ mode: 'create', dest: btn.dataset.addLane }));
-    });
-
-    // Board interactions
+    // Board interactions — click an empty slot or drag across one to add a timed block there.
     els.timedArea.addEventListener('click', onLaneClick);
     els.timedArea.addEventListener('keydown', onTimedKeydown);
     els.timedArea.addEventListener('pointerdown', onTimedPointerDown);
