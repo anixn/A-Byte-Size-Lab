@@ -15,10 +15,12 @@
    }
 
    Lanes are derived, never stored:
-   - date <= today                 -> Daily  (unfinished older blocks roll over)
+   - date = today                  -> Daily
    - date = today + 1              -> Tomorrow
    - date >= today + 2             -> Day after tomorrow
    - no date                       -> Inbox   (left side only, no time)
+   When a day ends, any timed block still not ticked off is swept back to Inbox
+   (sweepPastTasks) instead of rolling into Daily again.
    Old backups that stored timed blocks as place 'special' with no date are
    migrated to date = today + 2 on load.
    ========================================================================== */
@@ -346,6 +348,23 @@
     return changed;
   }
 
+  // End of day: a timed block that was never ticked off when its day ended does
+  // not roll into Daily again — it drops back to Inbox as a plain, untimed task.
+  function sweepPastTasks() {
+    const today = todayKey();
+    let moved = 0;
+    state.tasks.forEach((task) => {
+      if (task.done || !task.date || task.date >= today) return;
+      task.date = null;
+      task.place = 'inbox';
+      task.start = null;
+      task.duration = null;
+      task.dueDate = null;
+      moved += 1;
+    });
+    return moved;
+  }
+
   function findNextFreeStart(lane, duration, earliest) {
     const dur = sanitizeDuration(duration || DEFAULT_DUR);
     const lastStart = maxStartFor(dur);
@@ -529,8 +548,6 @@
 
   let state = loadState();
   const ui = {
-    filter: 'all',
-    completedOpen: false,
     format: state.settings.timeFormat === '12' ? '12' : '24',
     lastDayKey: todayKey(),
     boardLane: 'today',      // daily / tomorrow / after: the day shown on small single-lane screens
@@ -605,11 +622,7 @@
     els.tasksToggleCount = $('#tasksToggleCount');
     els.tasksBackdrop = $('#tasksBackdrop');
     els.topbar = $('.topbar');
-    els.filterGroup = $('#filterGroup');
     els.tasksScroll = $('#tasksScroll');
-    els.progressFill = $('#progressFill');
-    els.progressText = $('#progressText');
-    els.progressPlanned = $('#progressPlanned');
 
     els.subToday = $('#subToday');
     els.subTomorrow = $('#subTomorrow');
@@ -644,6 +657,7 @@
     els.calGrid = $('#calGrid');
     els.calClear = $('#calClear');
     els.deleteTaskBtn = $('#deleteTaskBtn');
+    els.completeTaskBtn = $('#completeTaskBtn');
     els.modalSubmit = $('#modalSubmit');
 
     els.groveBtn = $('#groveBtn');
@@ -1350,6 +1364,8 @@
     if (task.duration <= 15) classes.push('is-tiny');
     else if (task.duration <= 30) classes.push('is-compact');
     else if (task.duration <= 45) classes.push('is-short');
+    // Today's blocks whose end time has passed fade a little so what is still ahead stands out.
+    if (lane === 'today' && task.start + (task.duration || DEFAULT_DUR) <= nowMinutes()) classes.push('is-past');
 
     const widthPct = 100 / l.cols;
     const left = `calc(${(l.col * widthPct).toFixed(4)}% + 4px)`;
@@ -1391,7 +1407,21 @@
       eventLayer(lane).innerHTML = timed[lane].map((task) => eventHTML(task, layout.get(task.id), lane)).join('');
     }
 
+    syncPastEvents();
     renderNowLine();
+  }
+
+  // Keep the faded "time has passed" state on today's blocks current without
+  // rebuilding the board (so a drag in progress is never interrupted).
+  function syncPastEvents(now = new Date()) {
+    if (!els.eventsToday) return;
+    const min = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+    els.eventsToday.querySelectorAll('.event').forEach((el) => {
+      const task = getTask(el.dataset.id);
+      if (!task) return;
+      const end = (task.start || 0) + (task.duration || DEFAULT_DUR);
+      el.classList.toggle('is-past', end <= min);
+    });
   }
 
   function renderNowLine(now = new Date()) {
@@ -1436,58 +1466,12 @@
     </article>`;
   }
 
-  function doneCardHTML(task) {
-    const title = esc(task.title);
-    return `<article class="task-card is-done" data-id="${task.id}">
-      <button class="checkbox" type="button" role="checkbox" aria-checked="true" data-action="toggle" aria-label="${esc(`Mark ${task.title} as open`)}">${icon('check')}</button>
-      <div class="task-main"><span class="task-title">${title}</span></div>
-      <div class="task-actions">
-        <button class="task-action" type="button" data-action="delete" aria-label="${esc(`Delete ${task.title}`)}">${icon('trash')}</button>
-      </div>
-    </article>`;
-  }
-
   function emptyOpenHTML() {
     return `<div class="empty">
       <span class="empty-icon">${icon('check')}</span>
       <p class="empty-title">Nothing on your list.</p>
       <p class="empty-text">Use <b>Add task</b> in the top bar, or press <b>Q</b>.</p>
     </div>`;
-  }
-
-  function emptyDoneHTML() {
-    return `<div class="empty">
-      <span class="empty-icon">${icon('check')}</span>
-      <p class="empty-title">Nothing completed yet.</p>
-      <p class="empty-text">Finished tasks land here, out of the way.</p>
-    </div>`;
-  }
-
-  function openSectionHTML(open) {
-    return open.length ? open.map(openCardHTML).join('') : emptyOpenHTML();
-  }
-
-  function completedBlockHTML(done, solo = false) {
-    const expanded = solo ? true : ui.completedOpen;
-    const clear = done.length ? `<button class="clear-done" type="button" data-action="clear-completed">Clear${solo ? ' all' : ''}</button>` : '';
-    let html = `<div class="completed-block${solo ? ' is-solo' : ''}">`;
-    html += `<div class="completed-head">`;
-    if (solo) {
-      html += `<span class="completed-static"><span>Completed</span><span class="count">${done.length}</span></span>`;
-    } else {
-      html += `<button class="completed-toggle" type="button" data-action="toggle-completed" aria-expanded="${expanded}" aria-controls="doneList">${icon('chevron')}<span>Completed</span><span class="count">${done.length}</span></button>`;
-    }
-    html += `${clear}</div>`;
-    if (!done.length) html += emptyDoneHTML();
-    else if (expanded) html += `<div class="done-list" id="doneList">${done.map(doneCardHTML).join('')}</div>`;
-    html += `</div>`;
-    return html;
-  }
-
-  function renderFilterUI() {
-    els.filterGroup.querySelectorAll('button[data-filter]').forEach((btn) => {
-      btn.setAttribute('aria-pressed', String(btn.dataset.filter === ui.filter));
-    });
   }
 
   // Small screens show one daylane at a time; the day switcher on the board picks it.
@@ -1539,39 +1523,13 @@
     }
   }
 
+  // One simple list: only the things still to do. Completing a task removes it
+  // from the list (the toast's Undo brings it straight back); finished tasks
+  // stay in the saved data so the grove still counts them.
   function renderTasks() {
     const open = state.tasks.filter((t) => !t.done).sort((a, b) => a.order - b.order || a.createdAt - b.createdAt);
-    const done = state.tasks
-      .filter((t) => t.done)
-      .sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0) || b.order - a.order);
-
-    let html = '';
-    if (ui.filter === 'open') {
-      html += openSectionHTML(open);
-    } else if (ui.filter === 'done') {
-      html += completedBlockHTML(done, true);
-    } else {
-      html += openSectionHTML(open);
-      if (done.length) html += completedBlockHTML(done, false);
-    }
-    els.tasksScroll.innerHTML = html;
-    renderFilterUI();
+    els.tasksScroll.innerHTML = open.length ? open.map(openCardHTML).join('') : emptyOpenHTML();
     syncTasksToggleUI();
-  }
-
-  function renderFooter() {
-    const today = todayKey();
-    const blocks = state.tasks.filter((t) => laneOf(t) === 'today' && t.date && t.start != null && (!t.done || t.date === today));
-    const total = blocks.length;
-    const done = blocks.filter((t) => t.done).length;
-    const planned = blocks.reduce((sum, t) => sum + (t.duration || 0), 0);
-    const pct = total ? Math.round((done / total) * 100) : 0;
-
-    els.progressFill.style.width = `${pct}%`;
-    els.progressText.innerHTML = total
-      ? `<b>${done}</b> of ${total} block${total === 1 ? '' : 's'} done`
-      : 'Nothing planned yet';
-    els.progressPlanned.textContent = `${fmtDur(planned)} planned`;
   }
 
   function updateLaneSubs() {
@@ -1624,7 +1582,6 @@
     renderTimelineBase();
     renderBoard();
     renderTasks();
-    renderFooter();
     syncBoardLaneUI();
     updateGroveUI();
     updatePetUI();
@@ -1824,26 +1781,11 @@
     });
   }
 
-  function clearCompleted() {
-    const done = state.tasks.filter((t) => t.done);
-    if (!done.length) return;
-    const snapshot = cloneTasks();
-    state.tasks = state.tasks.filter((t) => !t.done);
-    saveState();
-    renderAll();
-    showToast(`Cleared ${done.length} completed task${done.length === 1 ? '' : 's'}`, {
-      action: 'Undo',
-      onAction: () => restoreTasks(snapshot, 'Completed tasks restored')
-    });
-  }
-
   function resetToSample() {
     const snapshot = snapshotAll();
     state.tasks = seedTasks();
     state.trees = [];
     ensureTreesForDone();
-    ui.filter = 'all';
-    ui.completedOpen = false;
     saveState();
     renderAll();
     scrollBoardToInitial();
@@ -1911,17 +1853,6 @@
         break;
       case 'delete':
         if (id) deleteTask(id);
-        break;
-      case 'toggle-completed':
-        ui.completedOpen = !ui.completedOpen;
-        renderTasks();
-        {
-          const again = els.tasksScroll.querySelector('[data-action="toggle-completed"]');
-          if (again) again.focus({ preventScroll: true });
-        }
-        break;
-      case 'clear-completed':
-        clearCompleted();
         break;
       default:
         break;
@@ -2095,6 +2026,7 @@
     els.modalTitle.textContent = mode === 'edit' ? 'Edit task' : 'What’s on your mind?';
     els.modalSubmit.textContent = mode === 'edit' ? 'Save' : 'Add task';
     els.deleteTaskBtn.hidden = mode !== 'edit';
+    if (els.completeTaskBtn) els.completeTaskBtn.hidden = mode !== 'edit';
     els.taskTitle.value = task ? task.title : '';
     els.taskTitle.classList.remove('has-error');
     els.taskTitle.removeAttribute('aria-invalid');
@@ -2252,6 +2184,18 @@
       action: 'Undo',
       onAction: () => restoreTasks(snapshot, 'Task restored')
     });
+  }
+
+  // "Complete" in the edit dialog (used for timeboard blocks): mark the task done
+  // without saving the other form fields; the task leaves the list and the board,
+  // and the usual toast offers Undo / View grove.
+  function completeFromModal() {
+    const c = modalCtx;
+    if (!c || c.mode !== 'edit') return;
+    const task = getTask(c.taskId);
+    if (!task) { closeTaskModal(); return; }
+    closeTaskModal();
+    toggleDone(task.id);
   }
 
   /* ------------------------------------------------------------------------
@@ -2846,10 +2790,9 @@
     state.trees = (parsed.trees || []).map((tree) => ({ ...tree }));
     if (backupHasCat) state.cat = normalizeCat(parsed.cat);
     ensureTreesForDone();
+    sweepPastTasks();
     ui.format = parsed.settings.timeFormat;
     state.settings.timeFormat = ui.format;
-    ui.filter = 'all';
-    ui.completedOpen = false;
     saveState();
     renderAll();
     scrollBoardToInitial();
@@ -7272,13 +7215,18 @@
     const key = dateKey(now);
     if (key !== ui.lastDayKey) {
       ui.lastDayKey = key;
+      const moved = sweepPastTasks();
       renderAll();
       scrollBoardToInitial();
-      showToast('A new day — unfinished plans rolled forward.');
+      if (moved) saveState();
+      showToast(moved
+        ? `A new day — ${moved} unfinished block${moved === 1 ? '' : 's'} moved to Inbox.`
+        : 'A new day — fresh start.');
       return;
     }
     updateClock(now);
     renderNowLine(now);
+    syncPastEvents(now);
   }
 
   function onResize() {
@@ -7358,14 +7306,6 @@
     });
 
     // To-do list
-    els.filterGroup.addEventListener('click', (event) => {
-      const btn = event.target.closest('button[data-filter]');
-      if (!btn) return;
-      ui.filter = btn.dataset.filter;
-      els.tasksScroll.scrollTop = 0;
-      renderFilterUI();
-      renderTasks();
-    });
     els.tasksScroll.addEventListener('click', onTasksClick);
     if (els.tasksToggle) els.tasksToggle.addEventListener('click', () => setTasksOpen(!ui.tasksOpen));
     if (els.tasksClose) els.tasksClose.addEventListener('click', () => setTasksOpen(false));
@@ -7465,6 +7405,7 @@
     });
     els.inboxFields.addEventListener('click', onCalendarClick);
     els.deleteTaskBtn.addEventListener('click', deleteFromModal);
+    if (els.completeTaskBtn) els.completeTaskBtn.addEventListener('click', completeFromModal);
 
     // Small-screen to-do drawer: Escape closes it and Tab stays inside while it is open.
     document.addEventListener('keydown', (event) => {
@@ -7571,9 +7512,13 @@
     if (!Array.isArray(state.trees)) state.trees = [];
     state.cat = normalizeCat(state.cat);
     ensureTreesForDone();
+    // Blocks left unfinished when their day ended have already been swept into Inbox.
+    const swept = sweepPastTasks();
+    if (swept) state.updatedAt = Math.max(Date.now(), (state.updatedAt || 0) + 1);
     bindEvents();
     renderAll();
     initCat();
+    if (swept) showToast(`${swept} unfinished block${swept === 1 ? '' : 's'} moved to Inbox`, { duration: 5200 });
 
     if (!state.updatedAt) state.updatedAt = Date.now();
     if (!state.writer) state.writer = DEVICE_ID;

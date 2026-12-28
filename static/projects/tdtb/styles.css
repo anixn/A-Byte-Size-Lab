@@ -136,7 +136,6 @@
   --neu-hover-card: 10px 10px 20px #cccccc, -8px -8px 16px #ffffff;
   --neu-hover-event: 10px 10px 20px #c9c9c9, -8px -8px 16px #ffffff;
   --neu-drag: 16px 18px 30px #bdbdbd, -8px -8px 18px #ffffff;
-  --neu-done: inset 2.5px 2.5px 5px #d3d3d3, inset -2.5px -2.5px 5px #ffffff;
   --neu-primary: 4px 4px 10px rgba(58, 58, 66, .36), -4px -4px 10px #ffffff, inset 1px 1px 0 rgba(255, 255, 255, .25);
   --neu-primary-hover: 6px 6px 14px rgba(58, 58, 66, .4), -5px -5px 12px #ffffff, inset 1px 1px 0 rgba(255, 255, 255, .3);
   --neu-accent-xs: 2px 2px 5px rgba(58, 58, 66, .32), -2px -2px 5px #ffffff, inset 1px 1px 0 rgba(255, 255, 255, .22);
@@ -163,7 +162,6 @@
   --primary-kbd-bg: rgba(255, 255, 255, .18);
   --danger-strong: #284010;
   --ink-hover: #16241a;
-  --done-color: #b7b7b7;
   --ring-mix: #ffffff;
   --tile-mix: #1b3323;
   --brand-shadow: 2px 2px 5px rgba(33, 51, 36, .28), -2px -2px 5px #ffffff, inset 0 1px 0 rgba(255, 255, 255, .16);
@@ -178,7 +176,6 @@
   --hair: rgba(33, 51, 36, .08);
   --hair-faint: rgba(33, 51, 36, .045);
   --stripe: rgba(33, 51, 36, .035);
-  --strike: rgba(33, 51, 36, .32);
   --work-band-bg: linear-gradient(180deg, rgba(255, 255, 255, .36) 0%, rgba(255, 255, 255, .16) 100%);
   --scroll-thumb: rgba(33, 51, 36, .18);
   --scroll-thumb-hover: rgba(33, 51, 36, .28);
@@ -279,7 +276,6 @@
   --neu-hover-card: 10px 10px 20px #0d0e10, -8px -8px 16px #2e3238;
   --neu-hover-event: 10px 10px 20px #0c0d0f, -8px -8px 16px #2e3238;
   --neu-drag: 16px 18px 30px #060607, -8px -8px 18px #2e3238;
-  --neu-done: inset 2.5px 2.5px 5px #141518, inset -2.5px -2.5px 5px #262a2f;
 
   /* Filled accent pieces become brushed-silver buttons with dark ink */
   --neu-primary: 4px 4px 10px rgba(0, 0, 0, .45), -4px -4px 10px #2c3036, inset 1px 1px 0 rgba(255, 255, 255, .7);
@@ -303,7 +299,6 @@
   --hud-shadow: 2px 2px 6px rgba(0, 0, 0, .5), inset 1px 1px 0 rgba(255, 255, 255, .09);
 
   /* Helper colours */
-  --done-color: #4f565e;
   --ring-mix: #2c3036;
   --tile-mix: #15181b;
   --brand-shadow: 2px 2px 5px rgba(0, 0, 0, .45), -2px -2px 5px #2a2e33, inset 0 1px 0 rgba(255, 255, 255, .16);
@@ -320,7 +315,6 @@
   --hair: rgba(255, 255, 255, .07);
   --hair-faint: rgba(255, 255, 255, .04);
   --stripe: rgba(255, 255, 255, .028);
-  --strike: rgba(255, 255, 255, .3);
   --work-band-bg: linear-gradient(180deg, rgba(255, 255, 255, .05) 0%, rgba(255, 255, 255, .015) 100%);
   --scroll-thumb: rgba(255, 255, 255, .14);
   --scroll-thumb-hover: rgba(255, 255, 255, .26);
@@ -414,7 +408,7 @@ body::before {
   height: 46px;
   padding: 0 18px 0 7px;
   flex: none;
-  border-radius: 16px;
+  border-radius: 8px;
   background: var(--surface);
   box-shadow: var(--neu-sm);
 }
@@ -427,13 +421,13 @@ body::before {
   grid-template-columns: 1fr 1fr;
   grid-template-rows: 1fr 1fr;
   gap: 3px;
-  border-radius: 9px;
+  border-radius: 5px;
   background: linear-gradient(160deg, #2f4a36 0%, #1c2f21 100%);
   box-shadow: var(--brand-shadow);
 }
 .brand-mark i {
   display: block;
-  border-radius: 3px;
+  border-radius: 2px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4);
 }
 .brand-mark i:nth-child(1) {
@@ -483,7 +477,7 @@ body::before {
   align-items: center;
   gap: 7px;
   white-space: nowrap;
-  border-radius: 14px;
+  border-radius: 7px;
   background: var(--surface);
   box-shadow: var(--neu-sm);
   font-family: var(--font-mono);
@@ -514,7 +508,7 @@ body::before {
   gap: 6px;
   border: 0;
   white-space: nowrap;
-  border-radius: 14px;
+  border-radius: 7px;
   background: var(--surface);
   color: var(--ink);
   font-family: var(--font-sans);
@@ -576,7 +570,7 @@ body::before {
   gap: 6px;
   border: 0;
   white-space: nowrap;
-  border-radius: 14px;
+  border-radius: 7px;
   background: var(--surface);
   color: var(--ink);
   font-family: var(--font-sans);
@@ -599,7 +593,7 @@ body::before {
   min-width: 23px;
   padding: 3px 6px;
   text-align: center;
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--pastel-mint);
   color: var(--ink);
   font-family: var(--font-pixel);
@@ -622,7 +616,7 @@ body::before {
   gap: 7px;
   border: 0;
   white-space: nowrap;
-  border-radius: 14px;
+  border-radius: 7px;
   font-family: var(--font-sans);
   font-size: 13px;
   font-weight: 800;
@@ -651,7 +645,7 @@ body::before {
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 6px;
+  border-radius: 3px;
   background: var(--primary-kbd-bg);
   color: var(--accent-ink);
   font-size: 11px;
@@ -679,6 +673,19 @@ body::before {
   color: var(--danger-strong);
   box-shadow: var(--neu-danger-hover);
 }
+.btn-complete-ghost {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--neu-sm);
+}
+.btn-complete-ghost .icon {
+  color: var(--lane-today);
+}
+.btn-complete-ghost:hover {
+  transform: translateY(-1px);
+  color: var(--ink-hover);
+  box-shadow: var(--neu-hover-sm);
+}
 .btn .icon {
   width: 15px;
   height: 15px;
@@ -694,7 +701,7 @@ body::before {
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--surface);
   color: var(--ink-2);
   box-shadow: var(--neu-xs);
@@ -743,7 +750,7 @@ body::before {
   border: 0;
   transform-origin: top right;
   animation: menuIn .16s var(--ease) both;
-  border-radius: 20px;
+  border-radius: 10px;
   background: var(--surface);
   box-shadow: var(--neu-float);
 }
@@ -756,7 +763,7 @@ body::before {
   gap: 10px;
   border: 0;
   text-align: left;
-  border-radius: 12px;
+  border-radius: 6px;
   background: transparent;
   color: var(--ink-2);
   font-family: var(--font-sans);
@@ -805,7 +812,7 @@ body::before {
 .menu-sep {
   height: 2px;
   margin: 6px 6px;
-  border-radius: 2px;
+  border-radius: 1px;
   background: var(--sep);
   box-shadow: 0 1px 0 var(--neu-light);
 }
@@ -834,7 +841,7 @@ body::before {
   min-height: 0;
   border: 0;
   overflow: hidden;
-  border-radius: 28px;
+  border-radius: 14px;
   background: var(--surface);
   box-shadow: var(--neu-lg);
 }
@@ -845,34 +852,35 @@ body::before {
    ========================================================================== */
 .tasks-panel { display: flex; flex-direction: column; }
 
+/* Header shaped like the Daily / Tomorrow lane headers: a raised 50px pill with
+   a lane mark and an 18px title, aligned with the timeboard headers beside it. */
 .tasks-head {
+  --lane-color: var(--lane-inbox);
   flex: none;
-  padding: 22px 20px 13px 22px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px 10px;
   position: relative;
   z-index: 1;
+  height: 50px;
+  margin: 9px 10px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--neu-sm);
 }
 .tasks-head h1 {
   margin: 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   white-space: nowrap;
   font-family: var(--font-display);
-  font-size: clamp(28px, 2.2vw, 33px);
-  font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -.028em;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -.005em;
   color: var(--ink);
-}
-.tasks-head h1 em {
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-weight: 400;
-  font-size: 1.1em;
-  letter-spacing: 0;
-  color: var(--lane-tomorrow);
 }
 
 .segmented {
@@ -880,7 +888,7 @@ body::before {
   display: inline-flex;
   gap: 2px;
   padding: 4px;
-  border-radius: 14px;
+  border-radius: 7px;
   background: var(--surface);
   box-shadow: var(--neu-in-sm);
 }
@@ -888,7 +896,7 @@ body::before {
   height: 29px;
   padding: 0 13px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 5px;
   background: transparent;
   color: var(--ink-3);
   font-family: var(--font-sans);
@@ -912,7 +920,7 @@ body::before {
 .tasks-scroll {
   flex: 1;
   min-height: 0;
-  padding: 5px 9px 16px 18px;
+  padding: 6px 3px 14px 10px;
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
@@ -925,7 +933,7 @@ body::before {
 .tasks-scroll::-webkit-scrollbar-track { background: transparent; }
 .tasks-scroll::-webkit-scrollbar-thumb {
   background: var(--scroll-thumb);
-  border-radius: 4px;
+  border-radius: 2px;
 }
 .tasks-scroll::-webkit-scrollbar-thumb:hover {
   background: var(--scroll-thumb-hover);
@@ -942,7 +950,7 @@ body::before {
   margin: 0 5px 11px 0;
   padding: 13px 11px 13px 21px;
   border: 0;
-  border-radius: 18px;
+  border-radius: 9px;
   background: var(--surface);
   box-shadow: var(--neu-md);
   transition: transform .15s var(--ease), box-shadow .15s ease, opacity .14s ease;
@@ -966,21 +974,6 @@ body::before {
   box-shadow: var(--neu-hover-card);
 }
 .task-card.is-dragging-native { opacity: .32; }
-.task-card.is-done {
-  --card-color: var(--done-color);
-  cursor: default;
-  --card-color: var(--done-color);
-  background: var(--surface);
-  box-shadow: var(--neu-done);
-}
-.task-card.is-done::before {
-  opacity: .45;
-}
-.task-card.is-done:hover {
-  transform: none;
-  background: var(--surface);
-  box-shadow: var(--neu-done);
-}
 
 .checkbox {
   width: 22px;
@@ -1044,13 +1037,6 @@ button.task-title:hover {
   text-decoration-color: var(--card-color);
   text-decoration-thickness: 2px;
   text-underline-offset: 3px;
-}
-.task-card.is-done .task-title {
-  text-decoration: line-through;
-  color: var(--ink-4);
-  text-decoration: line-through;
-  text-decoration-thickness: 1.5px;
-  text-decoration-color: var(--strike);
 }
 
 .task-meta {
@@ -1147,83 +1133,7 @@ button.task-title:hover {
   color: var(--danger);
 }
 
-/* ---------- Completed / empty ---------- */
-.completed-block {
-  margin: 10px 5px 0 0;
-  padding-top: 12px;
-  border-top: 2px dashed var(--dash);
-}
-.completed-block.is-solo { margin-top: 0; padding-top: 0; border-top: 0; }
-.completed-head { min-height: 28px; display: flex; align-items: center; gap: 4px; }
-.completed-toggle {
-  margin-left: -6px;
-  padding: 5px 8px 5px 6px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: 0;
-  border-radius: 10px;
-  background: none;
-  color: var(--ink-3);
-  font-family: var(--font-sans);
-  font-size: 12.5px;
-  font-weight: 700;
-  letter-spacing: .005em;
-  transition: color .15s ease, background .15s ease, box-shadow .15s ease;
-}
-.completed-toggle .icon {
-  width: 15px;
-  height: 15px;
-  color: var(--ink-3);
-  transform: rotate(-90deg);
-  transition: transform .2s var(--ease);
-}
-.completed-toggle[aria-expanded="true"] .icon {
-  transform: rotate(0deg);
-}
-.completed-toggle:hover {
-  color: var(--ink);
-  background: var(--surface);
-  box-shadow: var(--neu-xs);
-}
-.completed-toggle .count, .completed-static .count {
-  padding: 2px 8px;
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--ink-2);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 500;
-  box-shadow: var(--neu-press);
-}
-.completed-static {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding-left: 2px;
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--ink-3);
-}
-.clear-done {
-  margin-left: auto;
-  padding: 6px 11px;
-  border: 0;
-  border-radius: 10px;
-  background: none;
-  color: var(--accent-deep);
-  font-family: var(--font-sans);
-  font-size: 12px;
-  font-weight: 700;
-  transition: color .15s ease, background .15s ease, box-shadow .15s ease;
-}
-.clear-done:hover {
-  color: var(--accent-deep);
-  background: var(--surface);
-  box-shadow: var(--neu-xs);
-}
-.done-list { margin-top: 8px; }
-
+/* ---------- Empty list ---------- */
 .empty { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 36px 18px 30px; text-align: center; }
 .empty-icon {
   width: 68px;
@@ -1233,7 +1143,7 @@ button.task-title:hover {
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 22px;
+  border-radius: 11px;
   background: var(--surface);
   color: var(--accent-mid);
   box-shadow: var(--neu-md);
@@ -1257,62 +1167,6 @@ button.task-title:hover {
   line-height: 1.55;
   color: var(--ink-3);
 }
-/* ---------- To-do footer (recessed progress tray) ---------- */
-.tasks-foot {
-  flex: none;
-  position: relative;
-  z-index: 1;
-  margin: 0 16px 16px;
-  padding: 13px 15px 13px;
-  border-top: 0;
-  border-radius: 20px;
-  background: var(--surface);
-  box-shadow: var(--neu-in);
-}
-.progress-track {
-  height: 11px;
-  overflow: hidden;
-  padding: 2px;
-  border-radius: 99px;
-  background: var(--surface);
-  box-shadow: var(--neu-in-sm);
-}
-.progress-track span {
-  display: block;
-  width: 0%;
-  height: 100%;
-  border-radius: 99px;
-  background: var(--bar-grad);
-  box-shadow: 1px 1px 3px rgba(58, 58, 66, .3), inset 0 1px 0 rgba(255, 255, 255, .35);
-  transition: width .4s var(--ease);
-}
-.progress-meta {
-  margin-top: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  white-space: nowrap;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink-3);
-}
-.progress-meta b {
-  color: var(--ink);
-  font-weight: 800;
-}
-#progressPlanned {
-  padding: 3px 9px;
-  border-radius: 8px;
-  background: var(--surface);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: .01em;
-  color: var(--ink-2);
-  box-shadow: var(--neu-xs);
-}
-
 /* ---------- Drop veil (to-do panel) ---------- */
 .panel-drop-veil {
   position: absolute;
@@ -1326,7 +1180,7 @@ button.task-title:hover {
   text-align: center;
   pointer-events: none;
   border: 3px dashed var(--accent-mid);
-  border-radius: 20px;
+  border-radius: 10px;
   background: var(--veil-bg);
   box-shadow: var(--neu-in);
   color: var(--accent-deep);
@@ -1370,7 +1224,7 @@ button.task-title:hover {
   justify-content: space-between;
   gap: 8px;
   border: 0;
-  border-radius: 16px;
+  border-radius: 8px;
   background: var(--surface);
   box-shadow: var(--neu-sm);
 }
@@ -1509,7 +1363,7 @@ button.task-title:hover {
   user-select: none;
   -webkit-user-select: none;
   touch-action: none;
-  border-radius: 14px;
+  border-radius: 7px;
   background: var(--surface);
   color: var(--ink);
   box-shadow: var(--neu-md);
@@ -1551,6 +1405,11 @@ button.task-title:hover {
   box-shadow: var(--neu-drag), 0 0 0 3px color-mix(in srgb, var(--ev-color) 62%, var(--ring-mix));
   transition: none;
 }
+/* Today's blocks whose time has passed fade a little; hover, focus or dragging brings them back. */
+.event.is-past { opacity: .55; }
+.event.is-past:hover,
+.event.is-past:focus-visible,
+.event.is-past.is-dragging { opacity: .9; }
 .event.is-dimmed {
   opacity: .35;
   filter: saturate(.6);
@@ -1616,7 +1475,7 @@ button.task-title:hover {
   padding: 0 7px 0 12px;
   display: flex;
   align-items: center;
-  border-radius: 9px;
+  border-radius: 5px;
 }
 .event.is-tiny::before { left: 4px; top: 3px; bottom: 3px; width: 4px; }
 .event.is-tiny .event-body { display: block; width: 100%; min-width: 0; overflow: hidden; }
@@ -1652,7 +1511,7 @@ button.task-title:hover {
   content: "";
   width: 24px;
   height: 4px;
-  border-radius: 3px;
+  border-radius: 2px;
   background: var(--ink-3);
   opacity: .55;
   box-shadow: none;
@@ -1682,7 +1541,7 @@ body.is-drafting, body.is-drafting * {
   z-index: 6;
   height: 3px;
   pointer-events: none;
-  border-radius: 3px;
+  border-radius: 2px;
   background: var(--now);
   box-shadow: 0 2px 6px rgba(255, 90, 46, .42);
 }
@@ -1704,7 +1563,7 @@ body.is-drafting, body.is-drafting * {
   top: 50%;
   padding: 3px 9px;
   transform: translateY(-50%);
-  border-radius: 8px;
+  border-radius: 4px;
   background: linear-gradient(180deg, #ff6b3d 0%, #f2521f 100%);
   color: var(--now-ink);
   font-family: var(--font-mono);
@@ -1729,7 +1588,7 @@ body.is-drafting, body.is-drafting * {
   overflow: hidden;
   isolation: isolate;
   border: 2.5px dashed color-mix(in srgb, var(--ghost-color) 68%, var(--surface));
-  border-radius: 14px;
+  border-radius: 7px;
   background: color-mix(in srgb, var(--ghost-color) 13%, var(--surface));
   box-shadow: var(--neu-press);
 }
@@ -1767,7 +1626,7 @@ body.is-drafting, body.is-drafting * {
   bottom: 6px;
   width: 4px;
   z-index: 2;
-  border-radius: 3px;
+  border-radius: 2px;
   background: var(--ghost-color);
 }
 .draft-label {
@@ -1800,7 +1659,7 @@ body.is-drafting, body.is-drafting * {
   white-space: nowrap;
   pointer-events: none;
   transform: translate3d(-9999px, -9999px, 0);
-  border-radius: 14px;
+  border-radius: 7px;
   background: var(--tip-bg);
   color: var(--tip-ink);
   font-family: var(--font-mono);
@@ -1843,7 +1702,7 @@ body.is-drafting, body.is-drafting * {
   border: 0;
   pointer-events: auto;
   animation: toastIn .2s var(--ease) both;
-  border-radius: 18px;
+  border-radius: 9px;
   background: var(--surface);
   color: var(--ink);
   font-family: var(--font-sans);
@@ -1874,7 +1733,7 @@ body.is-drafting, body.is-drafting * {
   align-items: center;
   gap: 5px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 5px;
   background: var(--accent-grad);
   color: var(--accent-ink);
   font-family: var(--font-mono);
@@ -1939,7 +1798,7 @@ body.is-drafting, body.is-drafting * {
   border: 0;
   overflow: hidden;
   animation: modalIn .22s var(--ease) both;
-  border-radius: 28px;
+  border-radius: 14px;
   background: var(--surface);
   box-shadow: var(--neu-float);
 }
@@ -1976,7 +1835,7 @@ body.is-drafting, body.is-drafting * {
   padding: 0 17px;
   outline: none;
   border: 2px solid transparent;
-  border-radius: 16px;
+  border-radius: 8px;
   background: var(--surface);
   color: var(--ink);
   font-family: var(--font-sans);
@@ -2023,7 +1882,7 @@ body.is-drafting, body.is-drafting * {
   gap: 8px;
   border: 0;
   text-align: left;
-  border-radius: 16px;
+  border-radius: 8px;
   background: var(--surface);
   color: var(--ink);
   box-shadow: var(--neu-sm);
@@ -2084,7 +1943,7 @@ body.is-drafting, body.is-drafting * {
   align-items: end;
   gap: 14px;
   border: 0;
-  border-radius: 20px;
+  border-radius: 10px;
   background: var(--surface);
   box-shadow: var(--neu-in);
 }
@@ -2107,7 +1966,7 @@ body.is-drafting, body.is-drafting * {
   padding: 0 13px;
   outline: none;
   border: 2px solid transparent;
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--surface);
   color: var(--ink);
   font-family: var(--font-sans);
@@ -2161,7 +2020,7 @@ body.is-drafting, body.is-drafting * {
   margin-top: 12px;
   padding: 13px 14px 15px;
   border: 0;
-  border-radius: 20px;
+  border-radius: 10px;
   background: var(--surface);
   box-shadow: var(--neu-in);
 }
@@ -2190,7 +2049,7 @@ body.is-drafting, body.is-drafting * {
   margin-left: 4px;
   border-left: 2.6px solid var(--ink);
   border-bottom: 2.6px solid var(--ink);
-  border-radius: 1.5px;
+  border-radius: 1px;
   transform: rotate(45deg);
 }
 .cal-nav[data-cal="next"]::before { margin-left: -4px; transform: rotate(-135deg); }
@@ -2218,7 +2077,7 @@ body.is-drafting, body.is-drafting * {
   margin-left: auto;
   padding: 6px 11px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 5px;
   background: var(--surface);
   color: var(--accent-deep);
   font-family: var(--font-sans);
@@ -2254,7 +2113,7 @@ body.is-drafting, body.is-drafting * {
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 12px;
+  border-radius: 6px;
   background: transparent;
   color: var(--ink-2);
   font-family: var(--font-mono);
@@ -2308,7 +2167,7 @@ body.is-drafting, body.is-drafting * {
   border: 0;
   animation: modalIn .22s var(--ease) both;
   overflow: hidden;
-  border-radius: 28px;
+  border-radius: 14px;
   background: var(--surface);
   box-shadow: var(--neu-float);
 }
@@ -2327,7 +2186,7 @@ body.is-drafting, body.is-drafting * {
   gap: 7px;
   padding: 6px 11px;
   white-space: nowrap;
-  border-radius: 10px;
+  border-radius: 5px;
   background: var(--surface);
   box-shadow: var(--neu-in-sm);
   font-family: var(--font-pixel);
@@ -2344,7 +2203,7 @@ body.is-drafting, body.is-drafting * {
 .grove-kicker {
   display: inline-block;
   padding: 6px 11px 5px;
-  border-radius: 9px;
+  border-radius: 5px;
   background: var(--accent-grad);
   font-family: var(--font-pixel);
   font-size: 9px;
@@ -2371,7 +2230,7 @@ body.is-drafting, body.is-drafting * {
   padding: 8px 12px;
   border: 0;
   white-space: nowrap;
-  border-radius: 10px;
+  border-radius: 5px;
   background: var(--pastel-mint);
   color: var(--ink);
   font-family: var(--font-pixel);
@@ -2406,7 +2265,7 @@ body.is-drafting, body.is-drafting * {
   aspect-ratio: 12 / 7;
   overflow: hidden;
   border: 7px solid var(--surface);
-  border-radius: 20px;
+  border-radius: 10px;
   background: #0c0e11;
   box-shadow: var(--neu-in), 0 0 0 1px var(--frame-ring);
 }
@@ -2430,7 +2289,7 @@ body.is-drafting, body.is-drafting * {
   gap: 7px;
   padding: 8px 12px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 5px;
   background: var(--pastel-mint);
   color: var(--ink-2);
   font-family: var(--font-pixel);
@@ -2491,7 +2350,7 @@ body.is-drafting, body.is-drafting * {
   gap: 6px;
   border: 0;
   white-space: nowrap;
-  border-radius: 14px;
+  border-radius: 7px;
   background: var(--surface);
   color: var(--ink);
   font-family: var(--font-sans);
@@ -2539,7 +2398,7 @@ body.is-drafting, body.is-drafting * {
   padding: 3px 6px;
   text-align: center;
   white-space: nowrap;
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--pastel-lime);
   color: var(--ink);
   font-family: var(--font-pixel);
@@ -2609,7 +2468,7 @@ body.is-drafting, body.is-drafting * {
   inset: -5px;
   pointer-events: none;
   border: 3px solid var(--focus);
-  border-radius: 14px;
+  border-radius: 7px;
   box-shadow: 0 0 0 4px var(--surface);
 }
 .cat-pet canvas {
@@ -2632,7 +2491,7 @@ body.is-drafting, body.is-drafting * {
   white-space: normal;
   pointer-events: none;
   transform-origin: 50% 100%;
-  border-radius: 16px;
+  border-radius: 8px;
   background: var(--surface);
   color: var(--ink);
   font-family: var(--font-sans);
@@ -2657,7 +2516,7 @@ body.is-drafting, body.is-drafting * {
   border: 0;
   z-index: -1;
   transform: translate(-50%, -58%) rotate(45deg);
-  border-radius: 0 0 3px 0;
+  border-radius: 0 0 2px 0;
   background: var(--surface);
   filter: drop-shadow(2px 2px 2px rgba(33, 51, 36, .1));
 }
@@ -2711,7 +2570,7 @@ body.is-drafting, body.is-drafting * {
   gap: 1px;
   border: 0;
   pointer-events: none;
-  border-radius: 16px;
+  border-radius: 8px;
   background: var(--pastel-mint);
   box-shadow: var(--chip-shadow-bubble);
   opacity: 0;
@@ -2779,7 +2638,7 @@ body.is-drafting, body.is-drafting * {
   border: 0;
   transform-origin: top right;
   animation: petPanelIn .2s var(--ease) both;
-  border-radius: 24px;
+  border-radius: 12px;
   background: var(--surface);
   box-shadow: var(--neu-float);
   scrollbar-width: thin;
@@ -2803,7 +2662,7 @@ body.is-drafting, body.is-drafting * {
   aspect-ratio: 316 / 138;
   overflow: hidden;
   border: 6px solid var(--surface);
-  border-radius: 18px;
+  border-radius: 9px;
   background: #111615;
   box-shadow: var(--neu-in), 0 0 0 1px var(--frame-ring);
 }
@@ -2826,7 +2685,7 @@ body.is-drafting, body.is-drafting * {
   padding: 2px 6px;
   text-overflow: ellipsis;
   border: 2px solid transparent;
-  border-radius: 10px;
+  border-radius: 5px;
   background: transparent;
   color: var(--ink);
   font-family: var(--font-serif);
@@ -2900,7 +2759,7 @@ body.is-drafting, body.is-drafting * {
   justify-content: center;
   gap: 4px;
   border: 0;
-  border-radius: 16px;
+  border-radius: 8px;
   background: var(--surface);
   color: var(--ink);
   font-family: var(--font-sans);
@@ -2986,7 +2845,7 @@ body.is-drafting, body.is-drafting * {
   gap: 7px;
   border: 0;
   white-space: nowrap;
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--surface);
   color: var(--ink);
   font-family: var(--font-sans);
@@ -3062,7 +2921,7 @@ body.is-drafting, body.is-drafting * {
   align-items: center;
   gap: 11px 12px;
   border: 0;
-  border-radius: 18px;
+  border-radius: 9px;
   background: var(--surface);
   box-shadow: var(--neu-in);
 }
@@ -3098,7 +2957,7 @@ body.is-drafting, body.is-drafting * {
   justify-content: center;
   gap: 7px;
   border: 0;
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--accent-grad);
   color: var(--accent-ink);
   font-family: var(--font-sans);
@@ -3128,7 +2987,7 @@ body.is-drafting, body.is-drafting * {
   align-items: center;
   gap: 4px;
   border: 0;
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--surface);
   color: var(--ink-3);
   font-family: var(--font-sans);
@@ -3293,14 +3152,13 @@ body.is-drafting, body.is-drafting * {
 @media (max-width: 1000px) {
   :root { --axis-w: 44px; }
   .topbar-right { gap: 5px; }
-  .tasks-head { padding: 18px 16px 12px 18px; }
-  .tasks-scroll { padding: 4px 6px 14px 14px; }
-  .tasks-foot { margin: 0 12px 14px; padding: 12px 13px; }
+  .tasks-head { margin: 9px 8px; }
+  .tasks-scroll { padding: 5px 3px 14px 8px; }
   .lane-head {
     margin: 8px 3px;
     padding: 0 7px 0 12px;
     gap: 6px;
-    border-radius: 16px;
+    border-radius: 8px;
   }
   .lane-title-row { gap: 6px; }
   .lane-title-row h2 { font-size: 16px; }
@@ -3313,7 +3171,6 @@ body.is-drafting, body.is-drafting * {
   .live-clock { display: none; }
 }
 @media (max-width: 860px) {
-  .tasks-head h1 { font-size: 27px; }
   .topbar { gap: 8px; }
 }
 @media (max-width: 780px) {
@@ -3351,7 +3208,7 @@ body.is-drafting, body.is-drafting * {
     transform: none;
     transition: transform .2s var(--ease), opacity .16s ease;
   }
-  .tasks-head { padding-right: 58px; }
+  .tasks-head { padding: 0 54px 0 12px; }
   .tasks-close {
     display: inline-flex;
     position: absolute;
@@ -3386,7 +3243,7 @@ body.is-drafting, body.is-drafting * {
     grid-column: 2;
     margin: 9px 4px;
     padding: 0 9px 0 14px;
-    border-radius: 16px;
+    border-radius: 8px;
   }
   .board-panel[data-lane-view="today"] .lane-head-today,
   .board-panel[data-lane-view="tomorrow"] .lane-head-tomorrow,
@@ -3405,7 +3262,7 @@ body.is-drafting, body.is-drafting * {
   .time-error { white-space: normal; }
   .modal-card {
     padding: 24px 18px 18px;
-    border-radius: 22px;
+    border-radius: 11px;
   }
   .modal-head { padding-right: 38px; }
   .modal-foot { flex-wrap: wrap; }
@@ -3417,13 +3274,13 @@ body.is-drafting, body.is-drafting * {
   .pet-close { top: 16px; right: 16px; }
   .grove-card {
     padding: 20px 14px 18px;
-    border-radius: 22px;
+    border-radius: 11px;
   }
   .grove-head h2 { font-size: 28px; }
   .grove-level { padding: 7px 9px; }
   .grove-stage {
     border-width: 6px;
-    border-radius: 16px;
+    border-radius: 8px;
   }
   .grove-hud { top: 10px; left: 10px; padding: 6px 9px; font-size: 8.5px; gap: 5px; }
   .grove-hud b { font-size: 10px; }
@@ -3444,7 +3301,7 @@ body.is-drafting, body.is-drafting * {
     height: 27px;
     padding: 3.5px;
     gap: 2.5px;
-    border-radius: 8px;
+    border-radius: 4px;
   }
   .brand-name { font-size: 16.5px; }
   #quickAddBtn { height: 34px; padding: 0 11px; }
@@ -3455,7 +3312,7 @@ body.is-drafting, body.is-drafting * {
   .menu-btn {
     width: 32px;
     height: 32px;
-    border-radius: 12px;
+    border-radius: 6px;
   }
   .pet-btn { height: 32px; padding: 0 6px; gap: 5px; }
   .pet-level { padding: 2px 5px; }

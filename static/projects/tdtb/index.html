@@ -132,23 +132,10 @@
           <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
         </button>
         <div class="tasks-head">
-          <h1>Things <em>to do</em></h1>
-          <div class="segmented" id="filterGroup" role="group" aria-label="Filter tasks">
-            <button type="button" data-filter="all" aria-pressed="true">All</button>
-            <button type="button" data-filter="open" aria-pressed="false">Open</button>
-            <button type="button" data-filter="done" aria-pressed="false">Done</button>
-          </div>
+          <h1><span class="lane-mark" aria-hidden="true"></span>Things to do</h1>
         </div>
 
         <div class="tasks-scroll" id="tasksScroll"></div>
-
-        <footer class="tasks-foot" aria-label="Today's load">
-          <div class="progress-track" aria-hidden="true"><span id="progressFill"></span></div>
-          <div class="progress-meta">
-            <span id="progressText"><b>0</b> of 0 blocks done today</span>
-            <span id="progressPlanned">0h planned</span>
-          </div>
-        </footer>
 
         <div class="panel-drop-veil" aria-hidden="true">
           <svg class="icon" aria-hidden="true"><use href="#i-inbox"></use></svg>
@@ -361,6 +348,9 @@
         <footer class="modal-foot">
           <button class="btn btn-danger-ghost" id="deleteTaskBtn" type="button" hidden>
             <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg><span>Delete</span>
+          </button>
+          <button class="btn btn-complete-ghost" id="completeTaskBtn" type="button" hidden>
+            <svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>Complete</span>
           </button>
           <span class="foot-spacer"></span>
           <button class="btn btn-ghost" type="button" data-close>Cancel</button>

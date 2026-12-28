@@ -1,5 +1,5 @@
 /* TDTB service worker — network first, cache as the offline safety net. */
-const CACHE = 'tdtb-v23';
+const CACHE = 'tdtb-v26';
 const SHELL = [
   './',
   './index.html',
