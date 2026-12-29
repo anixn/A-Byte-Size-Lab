@@ -40,6 +40,9 @@
     <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
     <symbol id="i-help" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.4 9.3a2.8 2.8 0 0 1 5.4 1.1c0 1.9-2.8 2.1-2.8 4"/><circle cx="12" cy="17.1" r=".9" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 6-6 6 6 6"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9.5 6 6 6-6 6"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 0 1-8 0V4Z"/><path d="M8 6H5a3 3 0 0 0 3 5M16 6h3a3 3 0 0 1-3 5"/><path d="M12 13v4m-3 4h6m-4 0v-4h2v4"/></symbol>
     <symbol id="i-now" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="6.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-undo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 19h16"/></symbol>
@@ -324,6 +327,9 @@
               <svg class="icon" aria-hidden="true"><use id="grovePanelIcon" href="#i-panel"></use></svg>
               <span class="grove-tool-label" id="grovePanelLabel">Minimize pet panel</span>
             </button>
+            <button class="grove-tool grove-tool-icon" id="groveBoardBtn" type="button" aria-haspopup="dialog" aria-label="Garden board — leaderboard" title="Garden board">
+              <svg class="icon" aria-hidden="true"><use href="#i-trophy"></use></svg>
+            </button>
             <button class="grove-tool grove-tool-icon" id="groveHelpBtn" type="button" aria-label="How the garden works" title="How the garden works">
               <svg class="icon" aria-hidden="true"><use href="#i-help"></use></svg>
             </button>
@@ -336,8 +342,16 @@
           <canvas id="groveCanvas" width="480" height="280" role="img" aria-label="A pixel-art floating island with trees planted for completed focus blocks."></canvas>
           <div class="grove-hud"><span>Trees</span><b id="groveTreesHud">0</b></div>
           <div class="grove-hud grove-hud-right"><span>Focus</span><b id="groveFocusHud">0m</b></div>
+          <div class="grove-tree-tip" id="groveTreeTip" aria-live="polite" hidden><b id="groveTreeTipTitle"></b><span id="groveTreeTipText"></span></div>
+          <div class="grove-fieldbar">
+            <button class="grove-chip" id="groveFieldPrev" type="button" aria-label="Previous field" title="Previous field"><svg class="icon" aria-hidden="true"><use href="#i-prev"></use></svg></button>
+            <span class="grove-field-name" id="groveFieldName">Field 1 · Meadow</span>
+            <button class="grove-chip" id="groveFieldNext" type="button" aria-label="Next field" title="Next field"><svg class="icon" aria-hidden="true"><use href="#i-next"></use></svg></button>
+          </div>
+          <button class="grove-chip grove-chip-add" id="groveAddFieldBtn" type="button" aria-haspopup="dialog" aria-label="Add a field with a new biome" title="Add a field"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg><span>Field</span></button>
           <div class="grove-scan" aria-hidden="true"></div>
         </div>
+        <span class="sr-only" id="groveLive" role="status" aria-live="polite"></span>
 
         <section class="chai-card" id="petPanel" aria-label="Chai the cat">
           <div class="pet-scene">
@@ -440,6 +454,42 @@
     </section>
   </dialog>
 
+  <!-- Add a field: pick a biome for a new island -->
+  <dialog class="task-dialog field-dialog" id="fieldDialog" aria-labelledby="fieldTitle">
+    <section class="modal-card field-card" tabindex="-1">
+      <button class="modal-close icon-btn" type="button" data-field-close aria-label="Close add field">
+        <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+      </button>
+      <header class="modal-head field-head">
+        <h2 id="fieldTitle">Add a <em>field</em></h2>
+      </header>
+      <p class="field-lead">Each field is its own floating island with its own biome — one field per biome, so no two fields share a name. Biomes unlock one at a time in a fixed order as you finish focus sessions (25+ minute blocks); trees grow the species of their field.</p>
+      <div class="biome-list" id="biomeList" role="group" aria-label="Biomes"></div>
+      <div class="field-manage" id="fieldManage" hidden></div>
+      <p class="field-note" id="fieldCountNote" role="status"></p>
+    </section>
+  </dialog>
+
+  <!-- Garden board: one row per synced device / pet, saved in the synced file -->
+  <dialog class="task-dialog board-dialog" id="boardDialog" aria-labelledby="boardTitle">
+    <section class="modal-card board-card" tabindex="-1">
+      <button class="modal-close icon-btn" type="button" data-board-close aria-label="Close garden board">
+        <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+      </button>
+      <header class="modal-head board-head">
+        <h2 id="boardTitle">Garden <em>board</em></h2>
+      </header>
+      <p class="field-lead">Every device that paints this garden adds its pet here — pet name, trees, focus time and fields. The board is saved in your tasks file, so it rides along with OneDrive sync and backups instead of living only in this browser.</p>
+      <div class="board-cols" aria-hidden="true"><span>#</span><span>Pet</span><span>Trees</span><span>Focus</span><span>Fields</span></div>
+      <ol class="board-list" id="boardRows"></ol>
+      <p class="field-note" id="boardNote"></p>
+      <footer class="modal-foot board-foot">
+        <span class="foot-spacer"></span>
+        <button class="btn btn-primary" type="button" data-board-close>Got it</button>
+      </footer>
+    </section>
+  </dialog>
+
   <!-- How it works -->
   <dialog class="task-dialog help-dialog" id="helpDialog" aria-labelledby="helpTitle">
     <section class="modal-card help-card" tabindex="-1">
@@ -460,7 +510,7 @@
         </section>
         <section class="help-item" id="help-garden">
           <h3>Garden</h3>
-          <p>Finish a timed block of <b>25 minutes or more</b> to plant a tree in <span class="help-cat-name">Chai</span>&rsquo;s garden — every 5 trees the island grows a little. Your cat lives there: pet, treat or play to grow your bond, or start a 25-minute focus nap while you work. <b>Minimize pet panel</b> hides the cat panel and widens the island so you can zoom in.</p>
+          <p>Finish a timed block of <b>25 minutes or more</b> to plant a tree in <span class="help-cat-name">Chai</span>&rsquo;s garden — the longer the block, the bigger the tree, from a 25–30 minute sapling up to a 2-hour giant. Each finished block is one <b>focus session</b>, and biomes unlock one at a time in a fixed order, never reversing: cherry blossom 1, autumn woods 3, snowy taiga 6, desert 10, bamboo forest 15, lavender fields 21, mushroom hollow 28 (Meadow is home from the start). <b>Drag a tree</b> to move it, or tap it and then tap a free plot; big trees need a roomier plot towards the front. <b>Field</b> adds an unlocked biome as another island — one field per biome, never two of the same. Trees grow the species of their field (a moved tree is transplanted into its new biome&rsquo;s tree). Each new field rolls its own pond or river with bridges, optional hills and its own stones; it keeps snowing in the taiga, while other fields only get an occasional shower. Every field grows on its own: its 5th, 10th and 15th tree each make it a size bigger (10×10 up to 13×13). When every field is full a new tree waits until you add a field with <b>+ Field</b>. The trophy opens the garden board, saved with your tasks. Your cat lives here too: pet, treat or play to grow your bond, or start a 25-minute focus nap.</p>
         </section>
         <section class="help-item">
           <h3>Search</h3>

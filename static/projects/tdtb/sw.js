@@ -1,5 +1,5 @@
-/* TDTB service worker — network first, cache as the offline safety net. */
-const CACHE = 'tdtb-v29';
+﻿/* TDTB service worker â€” network first, cache as the offline safety net. */
+const CACHE = 'tdtb-v34';
 const SHELL = [
   './',
   './index.html',
@@ -11,6 +11,12 @@ const SHELL = [
   './assets/grove/atlas.png',
   './assets/grove/trees.png',
   './assets/grove/rocks.png',
+  './assets/grove/biome-ground.png',
+  './assets/grove/biome-trees.png',
+  './assets/grove/biome-rocks.png',
+  './assets/grove/peaks.png',
+  './assets/grove/props.png',
+  './assets/grove/critters.png',
   './assets/cat/sprites/idle.png',
   './assets/cat/sprites/walk.png',
   './assets/cat/sprites/run.png',

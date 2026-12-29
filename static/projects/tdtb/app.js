@@ -38,10 +38,28 @@
   const MAX_DURATION = END_MIN - START_MIN;
   const STORAGE_KEY = 'tdtb.state.v2';
   const DEVICE_KEY = 'tdtb.device.v1';
-  const APP_VERSION = 5;
+  const APP_VERSION = 7;
   const DEVICE_ID = getDeviceId();
   const TREE_MIN_MINUTES = 25;
   const GROVE_LEVEL_SIZE = 5;
+  const GROVE_BIOME_IDS = ['meadow', 'cherry', 'autumn', 'snow', 'desert', 'bamboo', 'lavender', 'mushroom'];
+  // Rigid biome unlock ladder. A focus session is a completed timed block of 25+ minutes — the same
+  // blocks that plant a tree. `state.garden.sessions` is the lifetime high-water count of finished
+  // focus sessions. Each biome opens at its own fixed count, in GROVE_BIOME_IDS order, and the
+  // numbers never repeat, so every milestone unlocks exactly one next biome and nothing can be
+  // skipped: Meadow 0 (home, open from the start), Cherry Grove 1, Autumn Woods 3, Snowy Taiga 6,
+  // Desert 10, Bamboo Forest 15, Lavender Fields 21, Mushroom Hollow 28.
+  const GROVE_BIOME_UNLOCK = { meadow: 0, cherry: 1, autumn: 3, snow: 6, desert: 10, bamboo: 15, lavender: 21, mushroom: 28 };
+  const GROVE_MAX_SESSIONS = GROVE_BIOME_IDS.reduce((max, id) => Math.max(max, GROVE_BIOME_UNLOCK[id] || 0), 0);
+  const GROVE_SPECIES_KINDS = ['oak', 'pine', 'round', 'blossom'];
+  const GROVE_TREE_KINDS = ['oak', 'pine', 'round', 'blossom', 'cherry', 'maple', 'snowpine', 'cactus', 'bamboo', 'lavender', 'mushroom'];
+  const GROVE_KIND_NAMES = {
+    oak: 'Oak', pine: 'Pine', round: 'Round tree', blossom: 'Blossom',
+    cherry: 'Cherry blossom', maple: 'Maple', snowpine: 'Snow pine', cactus: 'Cactus',
+    bamboo: 'Bamboo', lavender: 'Lavender tree', mushroom: 'Giant mushroom'
+  };
+  // One field per biome, so the garden holds one field for each of its distinct biomes (8).
+  const GROVE_MAX_FIELDS = GROVE_BIOME_IDS.length;
   const CAT_NAME_DEFAULT = 'Chai';
   const CAT_PREFS_KEY = 'tdtb.cat.prefs.v1';
   // Appearance is device-local (not part of the synced state). Monochrome (dark) is the default.
@@ -327,14 +345,71 @@
     return 1 + Math.floor(count / GROVE_LEVEL_SIZE);
   }
 
+  // A tree grows with the focus block it was earned from: 25-30 min is the smallest tree.
   function makeTree(task) {
+    const minutes = clamp(Math.round(Number(task && task.duration) || DEFAULT_DUR), TREE_MIN_MINUTES, 24 * 60);
+    const pick = state.trees.length % 4;
+    const homeBiome = state.fields && state.fields[0] && GROVE_BIOMES[state.fields[0].biome] ? state.fields[0].biome : 'meadow';
+    const kind = GROVE_BIOMES[homeBiome].trees[pick % GROVE_BIOMES[homeBiome].trees.length];
     return {
       id: uid(),
       taskId: task.id,
       plantedAt: Date.now(),
       color: normalizeColorKey(task.color),
-      species: state.trees.length % 4
+      species: pick,
+      kind,
+      variant: pick,
+      minutes,
+      status: 'planted',
+      field: null,
+      tile: null
     };
+  }
+
+  // Garden fields (plots): the home field is always first (Meadow). Each biome can have at most one
+  // field, so no two fields ever share a biome or its name; duplicate/biome-less entries are dropped.
+  function normalizeFields(raw) {
+    const fields = [{ id: 'home', biome: 'meadow' }];
+    const seen = new Set(['home']);
+    const usedBiomes = new Set(['meadow']);
+    if (Array.isArray(raw)) {
+      for (const item of raw) {
+        if (!item || typeof item !== 'object') continue;
+        if (fields.length >= GROVE_MAX_FIELDS) break;
+        if (item.id === 'home') continue; // the home field is always rebuilt above
+        if (!GROVE_BIOME_IDS.includes(item.biome) || usedBiomes.has(item.biome)) continue;
+        let id = typeof item.id === 'string' && item.id ? item.id.slice(0, 48) : uid();
+        if (seen.has(id)) id = uid();
+        seen.add(id);
+        usedBiomes.add(item.biome);
+        fields.push({ id, biome: item.biome });
+      }
+    }
+    return fields;
+  }
+
+  // Garden board: one row per synced device/pet, kept in the saved (and synced) state.
+  function normalizeBoard(raw) {
+    const rows = [];
+    const seen = new Set();
+    if (Array.isArray(raw)) {
+      for (const item of raw) {
+        if (!item || typeof item !== 'object') continue;
+        const id = typeof item.id === 'string' && item.id ? item.id.slice(0, 64) : '';
+        if (!id || seen.has(id)) continue;
+        seen.add(id);
+        rows.push({
+          id,
+          name: normalizeCatName(item.name),
+          trees: clamp(Math.floor(Number(item.trees) || 0), 0, 1000000),
+          minutes: clamp(Math.floor(Number(item.minutes) || 0), 0, 100000000),
+          fields: clamp(Math.floor(Number(item.fields) || 1), 1, GROVE_MAX_FIELDS),
+          updatedAt: Number.isFinite(Number(item.updatedAt)) ? Number(item.updatedAt) : 0
+        });
+      }
+    }
+    rows.sort((a, b) => b.trees - a.trees || b.minutes - a.minutes || b.fields - a.fields || a.name.localeCompare(b.name));
+    return rows;
   }
 
   function ensureTreesForDone() {
@@ -433,6 +508,20 @@
     };
   }
 
+  // Garden progress: `sessions` is the lifetime count of finished focus sessions (25+ minute timed
+  // blocks ticked off — one planted tree each). It is a high-water mark: it never decreases, so an
+  // unlocked biome never re-locks when a task is un-ticked or a tree removed. Saves from before the
+  // unlock ladder start at their tree count and at the highest threshold of any field they already
+  // hold, so existing gardens keep every field and unlock nothing they had not earned.
+  function normalizeGarden(raw, treeCount, fields) {
+    const stored = raw && typeof raw === 'object' && Number.isFinite(Number(raw.sessions)) ? Math.floor(Number(raw.sessions)) : 0;
+    let sessions = Math.max(0, stored, Number(treeCount) || 0);
+    if (Array.isArray(fields)) {
+      for (const field of fields) sessions = Math.max(sessions, GROVE_BIOME_UNLOCK[field && field.biome] || 0);
+    }
+    return { sessions: clamp(sessions, 0, GROVE_MAX_SESSIONS) };
+  }
+
   // A tree is earned when a timed block of 25 minutes or more is completed.
   function canPlantTree(task) {
     return Boolean(task) &&
@@ -441,14 +530,34 @@
       Boolean(task.date);
   }
 
+  // A tree remembers what made it: kind/variant (species), minutes (size), status, and where it lives
+  // (field id + [gx, gy] tile). Missing or legacy values are filled with quiet defaults.
   function normalizeTree(raw, index) {
     if (!raw || typeof raw !== 'object') return null;
+    const species = [0, 1, 2, 3].includes(Number(raw.species)) ? Number(raw.species) : index % 4;
+    const kind = typeof raw.kind === 'string' && GROVE_TREE_KINDS.includes(raw.kind) ? raw.kind : GROVE_SPECIES_KINDS[species];
+    const rawMinutes = Number(raw.minutes);
+    const minutes = Number.isFinite(rawMinutes) && rawMinutes > 0 ? clamp(Math.round(rawMinutes), TREE_MIN_MINUTES, 24 * 60) : 30;
+    let tile = null;
+    if (Array.isArray(raw.tile) && raw.tile.length === 2) {
+      const gx = Number(raw.tile[0]);
+      const gy = Number(raw.tile[1]);
+      if (Number.isInteger(gx) && Number.isInteger(gy) && gx >= 0 && gx <= 20 && gy >= 0 && gy <= 20) tile = [gx, gy];
+    }
+    const field = tile && typeof raw.field === 'string' && raw.field ? raw.field.slice(0, 48) : null;
+    if (!field) tile = null;
     return {
       id: typeof raw.id === 'string' && raw.id ? raw.id : uid(),
       taskId: typeof raw.taskId === 'string' ? raw.taskId : '',
       plantedAt: Number.isFinite(Number(raw.plantedAt)) ? Number(raw.plantedAt) : Date.now() - (1000 - index),
       color: normalizeColorKey(raw.color),
-      species: [0, 1, 2, 3].includes(Number(raw.species)) ? Number(raw.species) : index % 4
+      species,
+      kind,
+      variant: [0, 1, 2, 3].includes(Number(raw.variant)) ? Number(raw.variant) : species,
+      minutes,
+      status: typeof raw.status === 'string' && raw.status ? raw.status.slice(0, 24) : 'planted',
+      field,
+      tile
     };
   }
 
@@ -502,21 +611,31 @@
       tasks.forEach((task) => {
         if (!task.done || !canPlantTree(task)) return;
         if (trees.some((tree) => tree.taskId === task.id)) return;
-        trees.push({
+        trees.push(normalizeTree({
           id: uid(),
           taskId: task.id,
           plantedAt: task.completedAt || Date.now(),
           color: normalizeColorKey(task.color),
-          species: trees.length % 4
-        });
+          species: trees.length % 4,
+          minutes: task.duration
+        }, trees.length));
       });
     }
 
+    const fields = normalizeFields(raw && !Array.isArray(raw) ? raw.fields : null);
+    const fieldIds = new Set(fields.map((field) => field.id));
+    // A saved spot only counts while its field still exists; placement is settled once the app is ready
+    // (settleGrovePlacement also re-applies each field's biome species to the trees living there).
+    trees.forEach((tree) => {
+      if (!tree.tile || !tree.field || !fieldIds.has(tree.field)) { tree.field = null; tree.tile = null; }
+    });
+    const garden = normalizeGarden(raw && !Array.isArray(raw) ? raw.garden : null, trees.length, fields);
+    const board = normalizeBoard(raw && !Array.isArray(raw) ? raw.board : null);
     const timeFormat = raw && raw.settings && raw.settings.timeFormat === '12' ? '12' : '24';
     const updatedAt = raw && !Array.isArray(raw) && Number.isFinite(Number(raw.updatedAt)) ? Number(raw.updatedAt) : 0;
     const writer = raw && !Array.isArray(raw) && typeof raw.writer === 'string' ? raw.writer : '';
     const cat = normalizeCat(raw && !Array.isArray(raw) ? raw.cat : null);
-    return { version: APP_VERSION, updatedAt, writer, tasks, trees, cat, settings: { timeFormat } };
+    return { version: APP_VERSION, updatedAt, writer, tasks, trees, fields, board, garden, cat, settings: { timeFormat } };
   }
 
   /* ------------------------------------------------------------------------
@@ -543,7 +662,7 @@
     } catch (err) {
       console.warn('TDTB: could not read local data', err);
     }
-    return { version: APP_VERSION, updatedAt: Date.now(), writer: DEVICE_ID, tasks: seedTasks(), trees: [], cat: normalizeCat(null), settings: { timeFormat: '24' } };
+    return { version: APP_VERSION, updatedAt: Date.now(), writer: DEVICE_ID, tasks: seedTasks(), trees: [], fields: normalizeFields(null), board: normalizeBoard(null), garden: normalizeGarden(null, 0, null), cat: normalizeCat(null), settings: { timeFormat: '24' } };
   }
 
   let state = loadState();
@@ -596,7 +715,16 @@
     moonCanvas: null,
     pulseTimer: null,
     // View preference for the dialog (in-memory): zoomed = cat panel hidden + wider dialog.
-    zoomed: false
+    zoomed: false,
+    // Fields, camera and pointer state for the multi-island canvas.
+    worlds: [],
+    worldKey: '',
+    cameraX: 0,
+    cameraTargetX: 0,
+    fieldIndex: 0,
+    drag: null,
+    drop: null,
+    selectedTreeId: null
   };
 
   const els = {};
@@ -679,8 +807,25 @@
     els.grovePanelBtn = $('#grovePanelBtn');
     els.grovePanelLabel = $('#grovePanelLabel');
     els.grovePanelIcon = $('#grovePanelIcon');
+    els.groveBoardBtn = $('#groveBoardBtn');
     els.groveHelpBtn = $('#groveHelpBtn');
     els.groveBelow = $('#groveBelow');
+    els.groveLive = $('#groveLive');
+    els.groveTreeTip = $('#groveTreeTip');
+    els.groveTreeTipTitle = $('#groveTreeTipTitle');
+    els.groveTreeTipText = $('#groveTreeTipText');
+    els.groveFieldBar = $('.grove-fieldbar');
+    els.groveFieldPrev = $('#groveFieldPrev');
+    els.groveFieldNext = $('#groveFieldNext');
+    els.groveFieldName = $('#groveFieldName');
+    els.groveAddFieldBtn = $('#groveAddFieldBtn');
+    els.fieldDialog = $('#fieldDialog');
+    els.biomeList = $('#biomeList');
+    els.fieldManage = $('#fieldManage');
+    els.fieldCountNote = $('#fieldCountNote');
+    els.boardDialog = $('#boardDialog');
+    els.boardRows = $('#boardRows');
+    els.boardNote = $('#boardNote');
     els.groveCallBtn = $('#groveCallBtn');
     els.groveCallLabel = $('#groveCallLabel');
 
@@ -749,16 +894,22 @@
       settings: { timeFormat: ui.format },
       tasks: state.tasks,
       trees: state.trees,
+      fields: state.fields,
+      board: state.board,
+      garden: state.garden,
       cat: state.cat
     };
   }
 
   function saveState({ touch = true, skipSync = false } = {}) {
     if (touch) {
+      // Keep every tree on a real plot and keep this device's board row current before writing.
+      settleGrovePlacement();
       // Strictly monotonic so a local edit always wins over the remote revision it was based on.
       state.updatedAt = Math.max(Date.now(), (state.updatedAt || 0) + 1);
       state.writer = DEVICE_ID;
     }
+    syncBoardEntry();
     state.settings.timeFormat = ui.format;
     let ok = true;
     try {
@@ -769,6 +920,9 @@
         settings: state.settings,
         tasks: state.tasks,
         trees: state.trees,
+        fields: state.fields,
+        board: state.board,
+        garden: state.garden,
         cat: state.cat
       }));
     } catch (err) {
@@ -979,16 +1133,22 @@
   function adoptRemoteState(remote, { scroll = false } = {}) {
     clearSyncTimers();
     const updatedAt = remote.updatedAt || Date.now();
+    const fields = normalizeFields(remote.fields);
+    const trees = (remote.trees || []).map((t) => ({ ...t }));
     state = {
       version: APP_VERSION,
       updatedAt,
       writer: remote.writer || '',
       settings: { timeFormat: remote.settings.timeFormat === '12' ? '12' : '24' },
       tasks: remote.tasks.map((t) => ({ ...t })),
-      trees: (remote.trees || []).map((t) => ({ ...t })),
+      trees,
+      fields,
+      board: normalizeBoard(remote.board),
+      garden: normalizeGarden(remote.garden, trees.length, fields),
       cat: normalizeCat(remote.cat)
     };
     ui.format = state.settings.timeFormat;
+    settleGrovePlacement();
     saveState({ touch: false, skipSync: true });
     renderAll();
     if (scroll) scrollBoardToInitial();
@@ -1729,17 +1889,20 @@
 
     let treePlanted = null;
     let treeRemoved = false;
+    const sessionsBefore = groveSessions();
 
     if (task.done) {
       if (canPlantTree(task) && !state.trees.some((tree) => tree.taskId === task.id)) {
-        const beforeLevel = groveLevelFor(state.trees.length);
-        const beforeGrid = groveGridSizeForLevel(beforeLevel);
+        const beforeGrids = groveFieldGridMap();
         const tree = makeTree(task);
         state.trees.push(tree);
-        const afterLevel = groveLevelFor(state.trees.length);
-        const afterGrid = groveGridSizeForLevel(afterLevel);
+        // Settle first so we know which field and plot took the tree (and whether that field grew).
+        settleGrovePlacement();
+        const fieldCount = state.trees.reduce((n, t) => n + (t.field === tree.field ? 1 : 0), 0);
+        const beforeGrid = beforeGrids.get(tree.field) || GROVE_BASE_GRID;
+        const expanded = Boolean(tree.field) && groveFieldGridForCount(fieldCount) > beforeGrid;
         grove.lastPlantedAt = performance.now();
-        treePlanted = { tree, leveledUp: afterLevel > beforeLevel, expanded: afterGrid > beforeGrid, level: afterLevel };
+        treePlanted = { tree, leveledUp: fieldCount > 0 && fieldCount % GROVE_LEVEL_SIZE === 0, expanded };
         pulseGroveButton();
       }
     } else {
@@ -1754,17 +1917,32 @@
 
     const short = truncate(task.title, 36);
     if (treePlanted) {
-      const message = treePlanted.expanded
-        ? 'Tree planted \u2014 the island grew!'
-        : treePlanted.leveledUp
-          ? 'Tree planted \u2014 the garden grew!'
-          : 'Tree planted in your garden!';
+      const unplaced = !treePlanted.tree.field || !treePlanted.tree.tile;
+      const canAddField = state.fields.length < GROVE_MAX_FIELDS;
+      // A qualifying block is one focus session: if this one reached the next ladder milestone,
+      // exactly that one biome unlocks (in sequence), and the toast says so.
+      const unlocked = groveUnlocksBetween(sessionsBefore, groveSessions())[0] || null;
+      const openPickerAfter = Boolean(unlocked && canAddField) || (unplaced && canAddField);
+      const message = unlocked
+        ? (unplaced
+          ? `Tree planted \u2014 ${unlocked.name} unlocked! Add its field to plant this tree`
+          : `Tree planted \u2014 ${unlocked.name} unlocked!`)
+        : unplaced
+          ? (canAddField ? 'Garden is full \u2014 add a field to plant this tree' : 'Every field is full \u2014 this tree waits for a free plot')
+          : treePlanted.expanded
+            ? 'Tree planted \u2014 the island grew!'
+            : treePlanted.leveledUp
+              ? 'Tree planted \u2014 the garden grew!'
+              : 'Tree planted in your garden!';
       showToast(message, {
         action: 'Undo',
         onAction: () => restoreTasks(snapshot, 'Tree unplanted'),
-        altAction: 'View garden',
-        onAltAction: () => openGrove(true),
-        duration: 5200
+        altAction: unlocked ? 'Add field' : unplaced ? (canAddField ? 'Add field' : 'View garden') : 'View garden',
+        onAltAction: () => {
+          openGrove(false);
+          if (openPickerAfter) openFieldDialog();
+        },
+        duration: unlocked || unplaced ? 6400 : 5200
       });
     } else if (treeRemoved) {
       showToast('Back on the list \u2014 tree unplanted', {
@@ -1797,6 +1975,7 @@
     state.tasks = seedTasks();
     state.trees = [];
     ensureTreesForDone();
+    settleGrovePlacement();
     saveState();
     renderAll();
     scrollBoardToInitial();
@@ -2799,8 +2978,12 @@
     const prevFormat = ui.format;
     state.tasks = parsed.tasks;
     state.trees = (parsed.trees || []).map((tree) => ({ ...tree }));
+    state.fields = normalizeFields(parsed.fields);
+    state.board = normalizeBoard(parsed.board);
+    state.garden = normalizeGarden(parsed.garden, state.trees.length, state.fields);
     if (backupHasCat) state.cat = normalizeCat(parsed.cat);
     ensureTreesForDone();
+    settleGrovePlacement();
     sweepPastTasks();
     ui.format = parsed.settings.timeFormat;
     state.settings.timeFormat = ui.format;
@@ -2856,13 +3039,51 @@
     cliff1: '#2c3634', cliff2: '#232c2a', cliff3: '#1a2221'
   };
 
-  // Forest Isometric Pack (CC0, KipperFalcon) sprites, recoloured to the five-colour palette.
+  // Forest Isometric Pack (CC0, KipperFalcon) sprites, recoloured to the five-colour palette,
+  // plus the Garden's biome ground/tree sheets, ground props and butterfly sheet.
   const GROVE_ASSET_URLS = {
     atlas: 'assets/grove/atlas.png',
     trees: 'assets/grove/trees.png',
-    rocks: 'assets/grove/rocks.png'
+    rocks: 'assets/grove/rocks.png',
+    ground: 'assets/grove/biome-ground.png',
+    biomeTrees: 'assets/grove/biome-trees.png',
+    biomeRocks: 'assets/grove/biome-rocks.png',
+    peaks: 'assets/grove/peaks.png',
+    props: 'assets/grove/props.png',
+    critters: 'assets/grove/critters.png'
   };
+  const GROVE_ASSETS_KEYS = ['atlas', 'trees', 'rocks', 'ground', 'biomeTrees', 'biomeRocks', 'peaks', 'props', 'critters'];
   const GROVE_TREE_COLORS = ['green', 'red', 'blue', 'yellow', 'gray'];
+
+  // Garden biomes: one entry per floating field. groundRow / treeRow index the new PNG sheets,
+  // propRow indexes the 16px props strip, trees lists the kinds that grow there by default.
+  const GROVE_BIOMES = {
+    meadow: { id: 'meadow', name: 'Meadow', blurb: 'Soft grass, wildflowers and broad trees.', trees: ['oak', 'pine', 'round', 'blossom'], groundRow: -1, treeRow: -1, propRow: 0, sw1: '#3f6b2a', sw2: '#8ccf66' },
+    cherry: { id: 'cherry', name: 'Cherry Grove', blurb: 'Pink blossom canopies and drifting petals.', trees: ['cherry'], groundRow: 0, treeRow: 0, propRow: 1, sw1: '#a8507e', sw2: '#f2a4c8' },
+    autumn: { id: 'autumn', name: 'Autumn Woods', blurb: 'Amber maples and a carpet of fallen leaves.', trees: ['maple'], groundRow: 1, treeRow: 1, propRow: 2, sw1: '#9c5026', sw2: '#e6a044' },
+    snow: { id: 'snow', name: 'Snowy Taiga', blurb: 'Frosted pines under a quiet blanket of snow.', trees: ['snowpine'], groundRow: 2, treeRow: 2, propRow: 3, sw1: '#2f6076', sw2: '#dcecf4' },
+    desert: { id: 'desert', name: 'Desert', blurb: 'Warm sand, hardy cacti and sun-baked stones.', trees: ['cactus'], groundRow: 3, treeRow: 3, propRow: 4, sw1: '#c0914a', sw2: '#f2d596' },
+    bamboo: { id: 'bamboo', name: 'Bamboo Forest', blurb: 'Jade stalks and rustling bamboo leaves.', trees: ['bamboo'], groundRow: 4, treeRow: 4, propRow: 5, sw1: '#1f6b4a', sw2: '#9fe08a' },
+    lavender: { id: 'lavender', name: 'Lavender Fields', blurb: 'Violet blooms and a soft purple haze.', trees: ['lavender'], groundRow: 5, treeRow: 5, propRow: 6, sw1: '#5a3f92', sw2: '#d6c2f2' },
+    mushroom: { id: 'mushroom', name: 'Mushroom Hollow', blurb: 'Spotted toadstools on a mossy forest floor.', trees: ['mushroom'], groundRow: 6, treeRow: 6, propRow: 7, sw1: '#a33a48', sw2: '#f3e2c4' }
+  };
+  const GROVE_BIOME_TREE_ROW = { cherry: 0, maple: 1, snowpine: 2, cactus: 3, bamboo: 4, lavender: 5, mushroom: 6 };
+  const GROVE_MEADOW_TREE_ROW = { pine: 0, oak: 1, round: 2, blossom: 3 };
+  const GROVE_FIELD_GAP = 432;   // buffer px between neighbouring field centres (16px of open sky)
+  const GROVE_FIELD_HALF = 236;  // widest reach of an island from its centre, for pan/hit tests
+  const GROVE_TREE_SCALE_STEPS = [0.8, 0.92, 1.05, 1.25, 1.45, 1.65];
+  // Gentle per-biome particle palettes for drifting leaves / petals.
+  const GROVE_LEAF_COLORS = {
+    meadow: ['#8fd16a', '#ff7d73', '#7fbcf5', '#f2d15c', '#d7ddd1'],
+    cherry: ['#f8c2dc', '#f2a4c4', '#ffe2ef', '#e78fb6', '#fff0f6'],
+    autumn: ['#e6903a', '#c9563f', '#f2b84e', '#a8422c', '#f6d27a'],
+    snow: ['#f4f8fa', '#cfe2f0', '#b8d4e6', '#e8f2f8', '#ffffff'],
+    desert: ['#e8c88a', '#d2a866', '#f4e0b0', '#c49458', '#ead8a8'],
+    bamboo: ['#8fd16a', '#5fae6e', '#b7e08a', '#3f8a5c', '#d9f0b0'],
+    lavender: ['#d6c2f2', '#b79ae0', '#efe4ff', '#9a7cc9', '#e6d6fb'],
+    mushroom: ['#7ad0b8', '#e8d8a8', '#c45a6a', '#4fa89a', '#f2e6c8']
+  };
+  const GROVE_TREE_STATUS = { planted: 'Planted', moved: 'Moved' };
 
   // Master-grid layout (13×13). All coordinates below are master coordinates;
   // the level-1 window is [1..10], so these match the original 10×10 island.
@@ -2877,6 +3098,189 @@
   const GROVE_BASE_ROCKS = [[3, 6], [8, 3], [4, 8], [9, 7], [5, 3]];
   const GROVE_TOP_ROCKS = [[0, 0], [1, 0], [0, 1], [1, 1], [2, 0], [0, 2], [2, 1], [1, 2]];
   const GROVE_SEED_PLOT = [4, 6];
+  const GROVE_BIOME_INDEX = { meadow: 0, cherry: 1, autumn: 2, snow: 3, desert: 4, bamboo: 5, lavender: 6, mushroom: 7 };
+  const GROVE_ROCK_ROW = { cherry: 0, autumn: 1, snow: 2, desert: 3, bamboo: 4, lavender: 5, mushroom: 6 };
+
+  /* ---------- Terrain: the home field keeps its crafted layout, every added field rolls its own ---------- */
+  const GROVE_HOME_TERRAIN = {
+    home: true, frozen: false, waterKind: 'pond',
+    waterSet: new Set(GROVE_POND_TILES.map(([x, y]) => x + ',' + y)),
+    pathList: GROVE_PATH_TILES.slice(),
+    pathSet: new Set(GROVE_PATH_TILES.map(([x, y]) => x + ',' + y)),
+    bridgeSet: new Set(),
+    reserved: new Set(GROVE_RESERVED_TILES.map(([x, y]) => x + ',' + y)),
+    rocks: [
+      ...GROVE_TOP_ROCKS.map(([gx, gy], i) => ({ gx, gy, variant: i % 4 })),
+      ...GROVE_BASE_ROCKS.map(([gx, gy], i) => ({ gx, gy, variant: (i + 1) % 4 }))
+    ],
+    peaks: []
+  };
+  const groveTerrainCache = new Map();
+
+  function groveStringSeed(text) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < text.length; i++) {
+      h ^= text.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function groveRng(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // Deterministic random terrain for one field, laid out on the full 13×13 master grid so growing
+  // the island never moves what is already there. Each added field rolls its own features:
+  // a pond, lake or oasis — or an actual river winding across the island; hills or mountains
+  // (1–2 clusters of 2–4 tiles); and its own count and colour of stones. The biome decides what
+  // is likely: Snowy Taiga gets frozen water and tall snowy peaks, Desert mostly gets dry mesas
+  // and many sandstone stones (or a small oasis); Bamboo Forest, Lavender Fields and Mushroom
+  // Hollow roll their own water, trails, hills and stones; every biome can also roll no hills at all.
+  function groveTerrainFor(field) {
+    if (!field || field.id === 'home') return GROVE_HOME_TERRAIN;
+    const biome = GROVE_BIOMES[field.biome] ? field.biome : 'meadow';
+    const cacheKey = field.id + '|' + biome;
+    if (groveTerrainCache.has(cacheKey)) return groveTerrainCache.get(cacheKey);
+    const rng = groveRng(groveStringSeed(cacheKey));
+    const K = (x, y) => x + ',' + y;
+    const waterSet = new Set();
+    const pathSet = new Set();
+    const bridgeSet = new Set();
+    const reserved = new Set();
+    const peakSet = new Set();
+    const rockSet = new Set();
+    const pathList = [];
+    const peaks = [];
+    const rocks = [];
+    const addWater = (x, y) => {
+      if (x < 1 || x > 11 || y < 1 || y > 11) return false;
+      const k = K(x, y);
+      if (waterSet.has(k)) return false;
+      waterSet.add(k);
+      return true;
+    };
+
+    // --- water body: pond / lake / oasis, or a river crossing the whole island
+    const roll = rng();
+    let waterKind = 'none';
+    if (biome === 'meadow') waterKind = roll < 0.5 ? 'stream' : 'pond';
+    else if (biome === 'cherry' || biome === 'lavender') waterKind = roll < 0.55 ? 'pond' : 'stream';
+    else if (biome === 'autumn' || biome === 'bamboo') waterKind = roll < 0.5 ? 'stream' : 'pond';
+    else if (biome === 'snow') waterKind = roll < 0.45 ? 'lake' : 'stream';
+    else if (biome === 'mushroom') waterKind = roll < 0.5 ? 'lake' : 'pond';
+    else waterKind = roll < 0.35 ? 'oasis' : 'none';
+    const frozen = biome === 'snow';
+    if (waterKind === 'pond' || waterKind === 'lake' || waterKind === 'oasis') {
+      const target = waterKind === 'lake' ? 9 + Math.floor(rng() * 4) : waterKind === 'pond' ? 5 + Math.floor(rng() * 3) : 3 + Math.floor(rng() * 2);
+      addWater(3 + Math.floor(rng() * 7), 3 + Math.floor(rng() * 7));
+      const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      let guard = 0;
+      while (waterSet.size < target && guard++ < 48) {
+        const parts = [...waterSet];
+        const [bx, by] = parts[Math.floor(rng() * parts.length)].split(',').map(Number);
+        const [dx, dy] = dirs[Math.floor(rng() * 4)];
+        addWater(clamp(bx + dx, 2, 10), clamp(by + dy, 2, 10));
+      }
+    } else if (waterKind === 'stream') {
+      // A river: left→right or back→front, 1–2 tiles wide, bending gently along a sine curve.
+      const across = rng() < 0.5;
+      const mid = 5 + rng() * 2;
+      const amp = 1.1 + rng() * 1.3;
+      const freq = 0.45 + rng() * 0.35;
+      const phase = rng() * 6.283;
+      const wideBias = rng() * 0.45;
+      for (let a = 1; a <= 11; a++) {
+        const b = clamp(Math.round(mid + Math.sin(phase + a * freq) * amp), 2, 10);
+        const gx = across ? a : b;
+        const gy = across ? b : a;
+        addWater(gx, gy);
+        if (rng() < wideBias) addWater(across ? gx : gx + 1, across ? gy + 1 : gy);
+      }
+    }
+
+    // --- trail (every biome except Snowy Taiga and Desert): a short winding path; crossing the water makes a bridge
+    if (biome !== 'snow' && biome !== 'desert' && rng() < 0.8) {
+      let tx = 2 + Math.floor(rng() * 8);
+      let ty = rng() < 0.5 ? 10 + Math.floor(rng() * 2) : 1 + Math.floor(rng() * 2);
+      const upwards = ty > 5;
+      const steps = 5 + Math.floor(rng() * 4);
+      for (let i = 0; i < steps; i++) {
+        const x = clamp(Math.round(tx), 1, 11);
+        const y = clamp(Math.round(ty), 1, 11);
+        const k = K(x, y);
+        if (waterSet.has(k)) bridgeSet.add(k);
+        else if (!pathSet.has(k) && !peakSet.has(k)) { pathSet.add(k); pathList.push([x, y]); }
+        ty += upwards ? -1 : 1;
+        if (rng() < 0.45) tx += rng() < 0.5 ? 1 : -1;
+      }
+    }
+
+    // --- hills / mountains: optional for every biome. A cluster is a 2×2-tile peak or mountain
+    // (anchored at gx, gy and covering gx..gx+1, gy..gy+1) with 1–2 single-tile shoulder hills.
+    const noPeaks = { meadow: 0.48, cherry: 0.55, autumn: 0.42, snow: 0.32, desert: 0.4, bamboo: 0.5, lavender: 0.54, mushroom: 0.46 };
+    const twoPeaks = { meadow: 0.14, cherry: 0.1, autumn: 0.16, snow: 0.2, desert: 0.2, bamboo: 0.14, lavender: 0.12, mushroom: 0.16 };
+    const peakRoll = rng();
+    const peakCount = peakRoll < (noPeaks[biome] || 0.45) ? 0 : (rng() < (twoPeaks[biome] || 0.15) ? 2 : 1);
+    const peakBlocked = (tiles) => tiles.some(([x, y]) => {
+      const k = K(x, y);
+      return x < 1 || x > 11 || y < 1 || y > 11 || waterSet.has(k) || pathSet.has(k) || bridgeSet.has(k) || peakSet.has(k);
+    });
+    const peakAt = (x, y, size) => {
+      const block = size > 0;
+      if (block) {
+        if (x < 2 || x > 9 || y < 2 || y > 9) return false;
+      } else if (x < 2 || x > 10 || y < 2 || y > 10 || x + y < 8) {
+        return false;
+      }
+      const tiles = block ? [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]] : [[x, y]];
+      if (peakBlocked(tiles)) return false;
+      tiles.forEach(([tx, ty]) => peakSet.add(K(tx, ty)));
+      peaks.push({ gx: x, gy: y, size: clamp(Math.round(size), 0, 2) });
+      return true;
+    };
+    for (let c = 0; c < peakCount; c++) {
+      let placed = false;
+      for (let attempt = 0; attempt < 16 && !placed; attempt++) {
+        const cx = 2 + Math.floor(rng() * 8);
+        const cy = 2 + Math.floor(rng() * 8);
+        const mainSize = (biome === 'snow' || biome === 'desert') ? (rng() < 0.62 ? 2 : 1) : (rng() < 0.35 ? 2 : 1);
+        if (!peakAt(cx, cy, mainSize)) continue;
+        placed = true;
+        // shoulder hills beside the 2×2 block (left, right, back or front)
+        const ring = [[-1, 0], [2, 0], [0, -1], [0, 2], [-1, -1], [2, 2], [-1, 1], [1, 2], [2, -1], [-1, 2]];
+        const extra = 1 + Math.floor(rng() * 2);
+        for (let j = 0; j < extra; j++) {
+          const [dx, dy] = ring[Math.floor(rng() * ring.length)];
+          peakAt(cx + dx, cy + dy, 0);
+        }
+      }
+    }
+
+    // --- stones: each biome scatters its own count (desert the most, cherry/lavender the fewest)
+    const rockRange = biome === 'desert' ? [7, 11] : biome === 'snow' ? [4, 7] : biome === 'autumn' || biome === 'mushroom' ? [4, 8]
+      : biome === 'cherry' || biome === 'lavender' ? [3, 6] : [4, 7];
+    const rockCount = rockRange[0] + Math.floor(rng() * (rockRange[1] - rockRange[0] + 1));
+    for (let attempt = 0; attempt < rockCount * 8 && rocks.length < rockCount; attempt++) {
+      const x = 1 + Math.floor(rng() * 11);
+      const y = 1 + Math.floor(rng() * 11);
+      const k = K(x, y);
+      if (x + y < 4 || waterSet.has(k) || pathSet.has(k) || bridgeSet.has(k) || peakSet.has(k) || rockSet.has(k)) continue;
+      rockSet.add(k);
+      rocks.push({ gx: x, gy: y, variant: Math.floor(rng() * 4) });
+    }
+
+    const terrain = { home: false, frozen, waterKind, waterSet, pathList, pathSet, bridgeSet, reserved, rocks, peaks };
+    groveTerrainCache.set(cacheKey, terrain);
+    return terrain;
+  }
 
   function groveGridSizeForLevel(level) {
     return Math.min(GROVE_MAX_GRID, GROVE_BASE_GRID + Math.max(0, level - 1));
@@ -2889,7 +3293,8 @@
 
   function loadGroveAssets() {
     if (grove.assets) return grove.assets;
-    const assets = { atlas: null, trees: null, rocks: null, loaded: false };
+    const assets = { loaded: false };
+    GROVE_ASSETS_KEYS.forEach((key) => { assets[key] = null; });
     grove.assets = assets;
     const load = (key, src) => new Promise((resolve) => {
       const img = new Image();
@@ -2897,15 +3302,233 @@
       img.onerror = () => { assets[key] = null; resolve(); };
       img.src = src;
     });
-    Promise.all([
-      load('atlas', GROVE_ASSET_URLS.atlas),
-      load('trees', GROVE_ASSET_URLS.trees),
-      load('rocks', GROVE_ASSET_URLS.rocks)
-    ]).then(() => {
+    Promise.all(GROVE_ASSETS_KEYS.map((key) => load(key, GROVE_ASSET_URLS[key]))).then(() => {
       assets.loaded = true;
       if (els.groveDialog && els.groveDialog.open && reducedMotion()) startGroveLoop();
     });
     return assets;
+  }
+
+  /* ---------- Tree size, kind and placement helpers ---------- */
+
+  // Size grows with the focus block: 25-30 min is the smallest tree, 2h+ the largest.
+  function groveTreeScale(minutes) {
+    const m = Number(minutes) || 30;
+    if (m <= 30) return GROVE_TREE_SCALE_STEPS[0];
+    if (m <= 45) return GROVE_TREE_SCALE_STEPS[1];
+    if (m <= 60) return GROVE_TREE_SCALE_STEPS[2];
+    if (m <= 90) return GROVE_TREE_SCALE_STEPS[3];
+    if (m <= 120) return GROVE_TREE_SCALE_STEPS[4];
+    return GROVE_TREE_SCALE_STEPS[5];
+  }
+
+  // A tree's base sits at tile centre + 2; an 80px sprite scaled by s needs y - 80*s >= 2.
+  function groveMaxTreeScaleAt(gx, gy) {
+    const baseY = GROVE_ORIGIN_Y + (gx + gy) * 8 + 8 + 2;
+    return clamp((baseY - 2) / 80, 0.6, GROVE_TREE_SCALE_STEPS[5] + 0.01);
+  }
+
+  function groveTreeFitsTile(minutes, gx, gy) {
+    return groveTreeScale(minutes) <= groveMaxTreeScaleAt(gx, gy) + 0.0001;
+  }
+
+  function groveKindOf(tree) {
+    if (tree && typeof tree.kind === 'string' && GROVE_TREE_KINDS.includes(tree.kind)) return tree.kind;
+    return GROVE_SPECIES_KINDS[((Number(tree && tree.species) || 0) % 4 + 4) % 4];
+  }
+
+  // Every tree grows the species of the biome it is planted in. The four single-species biomes always
+  // use their own tree (cherry, maple, snow pine, cactus, bamboo, lavender, giant mushroom); Meadow
+  // mixes its four original trees (oak, pine, round, blossom) by the tree's own species seed.
+  function groveKindForBiome(biomeId, tree) {
+    const biome = GROVE_BIOMES[biomeId] || GROVE_BIOMES.meadow;
+    if (biome.trees.length === 1) return biome.trees[0];
+    const idx = Math.abs(Number(tree && tree.species) || 0) % biome.trees.length;
+    return biome.trees[idx];
+  }
+
+  function groveApplyBiomeKind(tree, biomeId) {
+    if (!tree) return;
+    const kind = groveKindForBiome(biomeId, tree);
+    if (tree.kind !== kind) tree.kind = kind;
+  }
+
+  // Biome already in the garden? A biome can only hold one field, so no two fields share a name.
+  function groveBiomeTaken(biomeId) {
+    return (state.fields || []).some((field) => field.biome === biomeId);
+  }
+
+  /* ---------- Rigid biome unlock ladder (one next biome per focus-session milestone) ---------- */
+
+  // Finished qualifying focus sessions: the stored high-water mark, never less than the tree count.
+  function groveSessions() {
+    const stored = state && state.garden ? Math.floor(Number(state.garden.sessions) || 0) : 0;
+    const trees = state && Array.isArray(state.trees) ? state.trees.length : 0;
+    return clamp(Math.max(stored, trees), 0, GROVE_MAX_SESSIONS);
+  }
+
+  function groveBiomeUnlockAt(biomeId) {
+    return GROVE_BIOME_UNLOCK[biomeId] || 0;
+  }
+
+  // True once the ladder has reached this biome's fixed session count (never true for unknown ids).
+  function groveBiomeUnlocked(biomeId) {
+    return GROVE_BIOME_IDS.includes(biomeId) && groveSessions() >= groveBiomeUnlockAt(biomeId);
+  }
+
+  // The next biome still locked in ladder order plus the session count that opens it (null when all are open).
+  function groveNextBiomeUnlock() {
+    const sessions = groveSessions();
+    for (const id of GROVE_BIOME_IDS) {
+      const at = groveBiomeUnlockAt(id);
+      if (sessions < at) return { id, biome: GROVE_BIOMES[id], at };
+    }
+    return null;
+  }
+
+  // Biomes whose threshold lies in (before, after]. Thresholds are strictly increasing, so stepping
+  // one session (before -> before + 1) returns at most one biome — the one next in sequence.
+  function groveUnlocksBetween(before, after) {
+    return GROVE_BIOME_IDS
+      .filter((id) => { const at = groveBiomeUnlockAt(id); return at > before && at <= after; })
+      .map((id) => GROVE_BIOMES[id]);
+  }
+
+  // Every field grows on its own: 10×10 → 11×11 → 12×12 → 13×13 as its 5th, 10th and 15th tree arrive.
+  function groveFieldGridForCount(count) {
+    return groveGridSizeForLevel(groveLevelFor(Math.max(0, Number(count) || 0)));
+  }
+
+  // Current grid per field, keyed by field id, counted from the trees placed on that field.
+  function groveFieldGridMap(fields = state.fields, trees = state.trees) {
+    const counts = new Map();
+    (fields || []).forEach((field) => counts.set(field.id, 0));
+    (trees || []).forEach((tree) => {
+      if (tree.field && counts.has(tree.field)) counts.set(tree.field, counts.get(tree.field) + 1);
+    });
+    const grids = new Map();
+    (fields || []).forEach((field) => grids.set(field.id, groveFieldGridForCount(counts.get(field.id))));
+    return grids;
+  }
+
+  function groveTileKey(gx, gy) { return gx + ',' + gy; }
+
+  // Every tree ends up on a real plot (or waits unplaced if the garden is completely full). Each
+  // field is sized by its own tree count; saved spots that are still valid (a real plot of that
+  // size, free, roomy enough for the tree) are kept, and the rest are placed on the first fitting
+  // free plot — a field's grid is bumped for an incoming tree so its 5th/10th/15th tree can grow
+  // that island on the spot. Fields themselves are only created by the user's biome picker.
+  function settleGrovePlacement() {
+    if (!state || !Array.isArray(state.trees)) return;
+    state.fields = normalizeFields(state.fields);
+    const fields = state.fields;
+    const trees = state.trees;
+    const validIds = new Set(fields.map((field) => field.id));
+    // Focus-session high-water mark: every planted tree is one completed focus session, and the
+    // count never drops when a tree is removed — unlocked biomes stay unlocked.
+    if (!state.garden || typeof state.garden !== 'object') state.garden = { sessions: 0 };
+    state.garden.sessions = clamp(Math.max(Math.floor(Number(state.garden.sessions) || 0), trees.length), 0, GROVE_MAX_SESSIONS);
+
+    for (const tree of trees) {
+      if (tree.field && !validIds.has(tree.field)) { tree.field = null; tree.tile = null; }
+    }
+
+    const makeSpot = (field, grid) => {
+      const terrain = groveTerrainFor(field);
+      return {
+        id: field.id, grid, terrain,
+        leftoverSet: groveStageTiles(grid, terrain).leftoverSet,
+        slots: buildGroveSlots(grid, terrain),
+        used: new Set(), count: 0
+      };
+    };
+    const resizeSpot = (spot, grid) => {
+      if (grid === spot.grid) return;
+      spot.grid = grid;
+      spot.leftoverSet = groveStageTiles(grid, spot.terrain).leftoverSet;
+      spot.slots = buildGroveSlots(grid, spot.terrain);
+    };
+
+    // A few passes settle it: fields are sized from their own trees, spots are validated, any
+    // freed tree is re-placed (which can resize a field again), then we stop when nothing moved.
+    for (let pass = 0; pass < 4; pass++) {
+      let changed = false;
+      const named = new Map(fields.map((field) => [field.id, 0]));
+      for (const tree of trees) {
+        if (tree.field && named.has(tree.field)) named.set(tree.field, named.get(tree.field) + 1);
+      }
+      const spots = fields.map((field) => makeSpot(field, groveFieldGridForCount(named.get(field.id))));
+
+      // 1. Keep saved spots that are still valid; free the rest.
+      for (const tree of trees) {
+        const spot = tree.field && tree.tile ? spots.find((s) => s.id === tree.field) : null;
+        const k = tree.tile ? groveTileKey(tree.tile[0], tree.tile[1]) : '';
+        const ok = Boolean(spot) && spot.leftoverSet.has(k) && !spot.used.has(k) && groveTreeFitsTile(tree.minutes, tree.tile[0], tree.tile[1]);
+        if (ok) {
+          spot.used.add(k);
+          spot.count += 1;
+        } else if (tree.field || tree.tile) {
+          tree.field = null;
+          tree.tile = null;
+          changed = true;
+        }
+      }
+
+      // 2. Place unplaced trees on the first field with a fitting free plot. Fields are only ever
+      //    added by the user through the biome picker (one way to choose a biome), so a tree with
+      //    no room waits unplaced — it is planted as soon as a field is added or a plot frees up.
+      for (const tree of trees) {
+        if (tree.field && tree.tile) continue;
+        for (const spot of spots) {
+          const nextCount = spot.count + 1;
+          const nextGrid = groveFieldGridForCount(nextCount);
+          if (nextGrid > spot.grid) resizeSpot(spot, nextGrid);
+          let tile = null;
+          for (const [gx, gy] of spot.slots) {
+            const k = groveTileKey(gx, gy);
+            if (spot.used.has(k) || !groveTreeFitsTile(tree.minutes, gx, gy)) continue;
+            tile = [gx, gy];
+            break;
+          }
+          if (!tile) continue;
+          spot.used.add(groveTileKey(tile[0], tile[1]));
+          spot.count = nextCount;
+          tree.field = spot.id;
+          tree.tile = tile;
+          changed = true;
+          break;
+        }
+      }
+      if (!changed) break;
+    }
+
+    // A tree always grows the species of the biome of the field it ends up in (a tree moved to another
+    // field is transplanted into that biome's tree, and old saves' meadow-only trees are corrected here).
+    const biomeByField = new Map(fields.map((field) => [field.id, field.biome]));
+    for (const tree of trees) {
+      if (tree.field && biomeByField.has(tree.field)) groveApplyBiomeKind(tree, biomeByField.get(tree.field));
+    }
+  }
+
+  // Trees waiting for room (every field full or all 8 fields in use): counted as planted, shown once a plot opens.
+  function groveUnplacedTrees() {
+    return state.trees.filter((tree) => !tree.field || !tree.tile);
+  }
+
+  // Keep this device's row on the Garden board current (trees, focus minutes, fields, pet name).
+  function syncBoardEntry() {
+    if (!state || !Array.isArray(state.board)) return;
+    const trees = Array.isArray(state.trees) ? state.trees.length : 0;
+    const minutes = (state.trees || []).reduce((sum, t) => sum + (Number(t.minutes) || 30), 0);
+    const fields = Array.isArray(state.fields) && state.fields.length ? state.fields.length : 1;
+    const name = normalizeCatName(state.cat && state.cat.name);
+    const prev = state.board.find((e) => e.id === DEVICE_ID);
+    const same = prev && prev.name === name && prev.trees === trees && prev.minutes === minutes && prev.fields === fields;
+    const entry = { id: DEVICE_ID, name, trees, minutes, fields, updatedAt: same ? prev.updatedAt : Date.now() };
+    const rest = state.board.filter((e) => e.id !== DEVICE_ID);
+    rest.push(entry);
+    rest.sort((a, b) => b.trees - a.trees || b.minutes - a.minutes || b.fields - a.fields || a.name.localeCompare(b.name));
+    state.board = rest;
   }
 
   function pixelHash(x, y, salt = 0) {
@@ -2942,7 +3565,15 @@
     };
   }
 
-  function groveStageTiles(grid) {
+  // Tiles a peak footprint occupies: a 1-tile hill or a 2×2-tile block anchored at (gx, gy).
+  function grovePeakTiles(peak) {
+    if (!peak) return [];
+    if (peak.size > 0) return [[peak.gx, peak.gy], [peak.gx + 1, peak.gy], [peak.gx, peak.gy + 1], [peak.gx + 1, peak.gy + 1]];
+    return [[peak.gx, peak.gy]];
+  }
+
+  function groveStageTiles(grid, terrain) {
+    const T = terrain || GROVE_HOME_TERRAIN;
     const size = clamp(grid, GROVE_BASE_GRID, GROVE_MAX_GRID);
     const { lo, hi } = groveWindowForGrid(size);
     const key = (x, y) => x + ',' + y;
@@ -2950,11 +3581,21 @@
     for (let gy = lo; gy <= hi; gy++) {
       for (let gx = lo; gx <= hi; gx++) valid.add(key(gx, gy));
     }
-    const pond = new Set(GROVE_POND_TILES.map(([x, y]) => key(x, y)));
-    const pathList = GROVE_PATH_TILES.filter(([x, y]) => valid.has(key(x, y)));
+    // Only the features inside this field's current grid window count.
+    const ponds = new Set([...T.waterSet].filter((k) => valid.has(k)));
+    const pathList = T.pathList.filter(([x, y]) => valid.has(key(x, y)));
     const pathSet = new Set(pathList.map(([x, y]) => key(x, y)));
-    const reserved = new Set(GROVE_RESERVED_TILES.map(([x, y]) => key(x, y)));
-    const blocked = new Set([...pond, ...pathSet, ...reserved]);
+    const bridgeSet = new Set([...T.bridgeSet].filter((k) => valid.has(k)));
+    const reserved = new Set([...T.reserved].filter((k) => valid.has(k)));
+    const rocks = T.rocks.filter((r) => valid.has(key(r.gx, r.gy)));
+    const peaks = T.peaks.filter((p) => valid.has(key(p.gx, p.gy)));
+    const rockTiles = new Set(rocks.map((r) => key(r.gx, r.gy)));
+    // A hill covers 1 tile; a peak or mountain covers its 2×2 block (anchor + right, front and front-right).
+    const peakTiles = new Set();
+    for (const p of peaks) {
+      for (const [tx, ty] of grovePeakTiles(p)) peakTiles.add(key(tx, ty));
+    }
+    const blocked = new Set([...ponds, ...pathSet, ...bridgeSet, ...reserved, ...rockTiles, ...peakTiles]);
     const topClear = new Set();
     for (const k of valid) {
       const [x, y] = k.split(',').map(Number);
@@ -2968,19 +3609,20 @@
     const bottom = [hi, hi];
     blocked.add(key(bottom[0], bottom[1]));
     const leftover = [...valid].filter((k) => !blocked.has(k)).map((k) => k.split(',').map(Number));
-    return { grid: size, lo, hi, valid, pond, pathList, pathSet, reserved, topClear, blocked, leftover, bottom };
+    const leftoverSet = new Set(leftover.map(([x, y]) => key(x, y)));
+    return { grid: size, lo, hi, valid, pond: ponds, pathList, pathSet, bridgeSet, reserved, rocks, peaks, rockTiles, peakTiles, topClear, blocked, leftover, leftoverSet, bottom };
   }
 
-  function buildGroveSlots(size) {
+  function buildGroveSlots(size, terrain) {
     // Expand the plot order one level-ring at a time. Existing trees keep
     // their exact plots; newly unlocked tiles are appended after them.
     const key = (x, y) => x + ',' + y;
     const slots = [];
     const used = new Set();
     for (let s = GROVE_BASE_GRID; s <= size; s++) {
-      const stage = groveStageTiles(s);
+      const stage = groveStageTiles(s, terrain);
       const candidates = stage.leftover.filter(([x, y]) => !used.has(key(x, y)));
-      if (!slots.length) {
+      if (!slots.length && terrain && terrain.home) {
         const seedIndex = candidates.findIndex(([x, y]) => x === GROVE_SEED_PLOT[0] && y === GROVE_SEED_PLOT[1]);
         if (seedIndex >= 0) {
           const seed = candidates.splice(seedIndex, 1)[0];
@@ -3010,23 +3652,20 @@
     return slots;
   }
 
-  function buildGroveWorld(grid = groveGridSizeForLevel(groveLevelFor(state.trees.length))) {
-    const stage = groveStageTiles(grid);
+  function buildGroveWorld(grid = groveGridSizeForLevel(groveLevelFor(state.trees.length)), biome = 'meadow', seed = 0, field = null) {
+    const biomeId = GROVE_BIOMES[biome] ? biome : 'meadow';
+    const terrain = field ? groveTerrainFor(field)
+      : biomeId !== 'meadow' ? groveTerrainFor({ id: 'gen-' + seed + '-' + biomeId, biome: biomeId })
+        : GROVE_HOME_TERRAIN;
+    const stage = groveStageTiles(grid, terrain);
     const size = stage.grid;
     const key = (x, y) => x + ',' + y;
-    const slots = buildGroveSlots(size);
+    const slots = buildGroveSlots(size, terrain);
 
-    // Top rocks sit in the reserved canopy-clearance area, base rocks are
-    // decoration on the grass and the last rock marks the bottom tip.
-    const rocks = [];
-    const rockKeys = new Set();
-    for (const [x, y] of [...GROVE_TOP_ROCKS, ...GROVE_BASE_ROCKS, stage.bottom]) {
-      const k = key(x, y);
-      if (!stage.valid.has(k) || stage.pond.has(k) || stage.pathSet.has(k) || stage.reserved.has(k) || rockKeys.has(k)) continue;
-      rockKeys.add(k);
-      rocks.push([x, y]);
-    }
-    rocks.sort((a, b) => (a[0] + a[1]) - (b[0] + b[1]) || a[0] - b[0]);
+    // Stones and peaks come from the field's terrain (the home field's rocks sit where they always did).
+    const rocks = stage.rocks.map((r) => ({ gx: r.gx, gy: r.gy, variant: r.variant }))
+      .sort((a, b) => (a.gx + a.gy) - (b.gx + b.gy) || a.gx - b.gx);
+    const peaks = stage.peaks.slice().sort((a, b) => (a.gx + a.gy) - (b.gx + b.gy) || a.gx - b.gx);
 
     const ordered = [...stage.valid].map((k) => k.split(',').map(Number));
     ordered.sort((a, b) => (a[0] + a[1]) - (b[0] + b[1]) || a[0] - b[0]);
@@ -3045,7 +3684,9 @@
       speed: 0.00045 + pixelHash(i, 9, 2) * 0.00055,
       tone: i % 3
     }));
-    const leaves = Array.from({ length: 8 }, (_, i) => ({
+    const leafCount = biomeId === 'cherry' || biomeId === 'autumn' || biomeId === 'lavender' ? 16
+      : biomeId === 'bamboo' ? 12 : biomeId === 'meadow' || biomeId === 'mushroom' ? 8 : biomeId === 'snow' ? 6 : 5;
+    const leaves = Array.from({ length: leafCount }, (_, i) => ({
       x: 80 + pixelHash(i, 10, 3) * 320,
       y: 74 + pixelHash(i, 11, 7) * 72,
       phase: pixelHash(i, 12, 5),
@@ -3080,12 +3721,47 @@
       return { x: 240 + u * 125, y: 142 + v * 62, phase: pixelHash(i, 43, 11) * 6.283 };
     });
 
+    // Ground dressing: the ecology of each field. More grass tufts, flowers, stones, mushrooms
+    // and biome props scattered over the free grass (never on the pond or the path).
+    const props = [];
+    const propTiles = [...stage.valid].filter((k) => !stage.pond.has(k) && !stage.pathSet.has(k) && !stage.bridgeSet.has(k)
+      && !stage.reserved.has(k) && !stage.rockTiles.has(k) && !stage.peakTiles.has(k));
+    propTiles.sort();
+    for (const k of propTiles) {
+      const [gx, gy] = k.split(',').map(Number);
+      const roll = pixelHash(gx + biomeId.length * 17, gy, 61 + seed * 7);
+      const density = biomeId === 'desert' ? 0.34 : biomeId === 'snow' ? 0.44 : biomeId === 'meadow' ? 0.62 : biomeId === 'mushroom' ? 0.6 : biomeId === 'lavender' ? 0.58 : 0.56;
+      if (roll > density) continue;
+      // Tufts and flowers are most common (col 0-4); the rarer items (mushrooms, stones, bushes) fill 5-7.
+      const pick = pixelHash(gx, gy, 62 + seed * 11);
+      const col = pick < 0.72 ? Math.floor(pick / 0.18) : 5 + Math.floor(pixelHash(gx, gy, 63) * 3);
+      props.push({
+        gx, gy, col,
+        ox: Math.floor(pixelHash(gx, gy, 64 + seed) * 7) - 3,
+        oy: Math.floor(pixelHash(gx, gy, 65 + seed) * 3) - 1
+      });
+    }
+    props.sort((a, b) => (a.gx + a.gy) - (b.gx + b.gy) || a.gx - b.gx);
+
+    // Butterflies drift around each field's flowers by day.
+    const butterflies = Array.from({ length: biomeId === 'desert' || biomeId === 'snow' ? 2 : 4 }, (_, i) => ({
+      ax: 120 + pixelHash(i, 51 + seed, 3) * 220,
+      ay: 128 + pixelHash(i, 52 + seed, 5) * 64,
+      r1: 16 + pixelHash(i, 53 + seed, 7) * 24,
+      r2: 8 + pixelHash(i, 54 + seed, 9) * 12,
+      s1: 0.00048 + pixelHash(i, 55 + seed, 11) * 0.00042,
+      ph: pixelHash(i, 56 + seed, 13) * 6.283,
+      color: (i + seed) % 4
+    }));
+
     return {
-      grid: size, lo: stage.lo, hi: stage.hi,
+      grid: size, lo: stage.lo, hi: stage.hi, biome: biomeId, seed,
+      home: Boolean(terrain.home), frozen: Boolean(terrain.frozen), waterKind: terrain.waterKind,
       valid: stage.valid, pond: stage.pond, pathList: stage.pathList, pathSet: stage.pathSet,
-      reserved: stage.reserved, topClear: stage.topClear, blocked: stage.blocked, bottom: stage.bottom,
-      ordered, slots, rocks, hero: GROVE_HERO_TILE, fire: GROVE_FIRE_TILE,
-      stars, fireflies, leaves, rain, snow, splashes
+      bridgeSet: stage.bridgeSet, reserved: stage.reserved, topClear: stage.topClear, blocked: stage.blocked, bottom: stage.bottom,
+      leftoverSet: stage.leftoverSet, rockTiles: stage.rockTiles, peakTiles: stage.peakTiles,
+      ordered, slots, rocks, peaks, hero: GROVE_HERO_TILE, fire: GROVE_FIRE_TILE,
+      stars, fireflies, leaves, rain, snow, splashes, props, butterflies
     };
   }
 
@@ -3437,6 +4113,20 @@
     return { active: true, type, intensity, cycle, label: type === 'rain' ? 'Rain' : 'Snow' };
   }
 
+  // Weather follows the field you are looking at: Snowy Taiga has a steady, gentle snowfall that
+  // never stops, while every other biome only gets the occasional short shower (a desert shower
+  // is always rain, never snow).
+  function getGroveWeatherFor(biome, info, elapsed, still) {
+    if (still) return { active: false, type: null, intensity: 0, cycle: 0, label: '', steady: false };
+    if (biome === 'snow') {
+      const swell = 0.5 + 0.5 * Math.sin(elapsed / 5600);
+      return { active: true, type: 'snow', intensity: 0.44 + 0.2 * swell, cycle: -1, label: 'Snow', steady: true };
+    }
+    const weather = getGroveWeather(info, elapsed, still);
+    if (weather.active && weather.type === 'snow' && biome === 'desert') return { ...weather, type: 'rain', label: 'Rain' };
+    return weather;
+  }
+
   function applyGroveWeatherToSky(sky, weather) {
     if (!weather || !weather.active) return sky;
     const w = weather.intensity;
@@ -3685,9 +4375,100 @@
     }
   }
 
-  function drawGroveIsland(ctx, world, time) {
+  function drawGroveProps(ctx, world) {
+    const img = grove.assets && grove.assets.props;
+    if (!img) return;
+    const biome = GROVE_BIOMES[world.biome] || GROVE_BIOMES.meadow;
+    const row = biome.propRow;
+    for (const p of world.props) {
+      const c = groveTileCenter(p.gx, p.gy);
+      ctx.drawImage(img, p.col * 16, row * 16, 16, 16, c.x - 8 + p.ox, c.y + 4 - 16 + p.oy, 16, 16);
+    }
+  }
+
+  // Water surface painted over a ground tile (procedural, so rivers and lakes of any shape work).
+  // Snowy Taiga water is frozen: pale ice with cracks and a slow glint.
+  function drawGroveWaterSurface(ctx, x, topY, gx, gy, time, frozen) {
     const P = PIXEL_COLORS;
+    if (frozen) {
+      fillGroveDiamond(ctx, x, topY, '#6fadd0');
+      for (let r = 1; r < 15; r++) {
+        const full = r < 8 ? (r + 1) * 4 : (16 - r) * 4;
+        const w = full - 4;
+        if (w > 0) {
+          ctx.fillStyle = '#bfe4f3';
+          ctx.fillRect(x - (w >> 1), topY + r, w, 1);
+        }
+      }
+      ctx.fillStyle = '#e8f6fc';
+      ctx.fillRect(x - 8, topY + 6, 5, 1);
+      ctx.fillRect(x + 1, topY + 9, 4, 1);
+      ctx.fillStyle = 'rgba(255, 255, 255, .8)';
+      ctx.fillRect(x - 3, topY + 6, 1, 1);
+      ctx.fillRect(x - 2, topY + 7, 1, 1);
+      ctx.fillRect(x - 1, topY + 7, 1, 1);
+      ctx.fillRect(x - 1, topY + 8, 1, 1);
+      ctx.fillRect(x, topY + 9, 1, 1);
+      ctx.fillRect(x + 1, topY + 10, 1, 1);
+      if ((Math.floor(time / 900) + gx * 2 + gy) % 5 === 0) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x + 3 - (gx % 3), topY + 7, 2, 1);
+      }
+      return;
+    }
+    fillGroveDiamond(ctx, x, topY, P.waterEdge);
+    for (let r = 1; r < 15; r++) {
+      const full = r < 8 ? (r + 1) * 4 : (16 - r) * 4;
+      const w = full - 4;
+      if (w > 0) {
+        ctx.fillStyle = P.water;
+        ctx.fillRect(x - (w >> 1), topY + r, w, 1);
+      }
+    }
+    const shift = Math.floor(time / 260 + gx * 3 + gy * 2) % 5;
+    ctx.fillStyle = P.waterLight;
+    ctx.fillRect(x - 7 + shift, topY + 7, 4, 1);
+    ctx.fillRect(x + 1 - ((shift + 2) % 4), topY + 11 + (gx % 2), 3, 1);
+    ctx.fillStyle = P.waterSpark;
+    if ((Math.floor(time / 620) + gx + gy) % 4 === 0) ctx.fillRect(x - 2, topY + 8, 2, 1);
+  }
+
+  // A little wooden plank bridge where a trail crosses a river tile.
+  function drawGroveBridge(ctx, x, topY) {
+    const rows = [4, 6, 8, 10, 10, 10, 10, 10, 8, 6, 4];
+    // subtle shadow on the water
+    ctx.fillStyle = 'rgba(6, 10, 8, .22)';
+    ctx.fillRect(x - 8, topY + 13, 16, 2);
+    for (let r = 0; r < rows.length; r++) {
+      const half = rows[r];
+      const yy = topY + 2 + r;
+      ctx.fillStyle = r === 0 || r === rows.length - 1 ? '#5c3f22' : (r % 2 === 0 ? '#b98a4e' : '#9a6f3c');
+      ctx.fillRect(x - half, yy, half * 2, 1);
+      if (r > 0 && r < rows.length - 1) {
+        ctx.fillStyle = '#d8b070';
+        ctx.fillRect(x - half + 1, yy, Math.max(2, half - 2), 1);
+      }
+      // plank gaps
+      if (r === 2 || r === 4 || r === 6 || r === 8) {
+        ctx.fillStyle = 'rgba(70, 44, 20, .55)';
+        ctx.fillRect(x - half + 1, yy, half * 2 - 2, 1);
+      }
+    }
+    // corner posts
+    ctx.fillStyle = '#5c3f22';
+    ctx.fillRect(x - 11, topY + 3, 2, 6);
+    ctx.fillRect(x + 9, topY + 3, 2, 6);
+    ctx.fillStyle = '#d8b070';
+    ctx.fillRect(x - 11, topY + 3, 2, 1);
+    ctx.fillRect(x + 9, topY + 3, 2, 1);
+  }
+
+  function drawGroveIsland(ctx, entry, time) {
+    const P = PIXEL_COLORS;
+    const world = entry.world;
+    const biome = GROVE_BIOMES[world.biome] || GROVE_BIOMES.meadow;
     const atlas = grove.assets && grove.assets.atlas;
+    const biomeGround = grove.assets && grove.assets.ground;
     for (const [gx, gy] of world.ordered) {
       const top = groveTileTop(gx, gy);
       const x = top.x;
@@ -3695,17 +4476,39 @@
       const missingSouth = !world.valid.has((gx) + ',' + (gy + 1));
       const missingEast = !world.valid.has((gx + 1) + ',' + (gy));
       const k = gx + ',' + gy;
+      const isPond = world.pond.has(k);
+      const isPath = world.pathSet.has(k);
 
       if (atlas) {
-        let tile;
-        if (world.pond.has(k)) tile = GROVE_POND_SPRITES[k] || 44;
-        else if (world.pathSet.has(k)) tile = grovePathTile(gx, gy);
-        else tile = groveGrassTile(gx, gy);
-        drawGroveAtlasTile(ctx, tile, x, y);
-        if (world.pond.has(k)) drawGrovePondOverlay(ctx, x, y, gx, gy, time);
+        if (world.home) {
+          // Home field: the original crafted Meadow look (atlas pond sprites + overlay).
+          const tile = isPond ? (GROVE_POND_SPRITES[k] || 44) : isPath ? grovePathTile(gx, gy) : groveGrassTile(gx, gy);
+          drawGroveAtlasTile(ctx, tile, x, y);
+          if (isPond) drawGrovePondOverlay(ctx, x, y, gx, gy, time);
+        } else {
+          // Added fields: ground tile first, then water / ice / bridges painted on top.
+          if (!isPond && biome.groundRow >= 0 && biomeGround) {
+            // Biome ground sheet: 4 grass variants in columns 0-3, 4 path variants in columns 4-7.
+            const col = Math.floor(pixelHash(gx, gy, isPath ? 43 : 34) * 4);
+            ctx.drawImage(biomeGround, ((isPath ? 4 : 0) + col) * 32, biome.groundRow * 32, 32, 32, x - 16, y, 32, 32);
+          } else if (!isPond) {
+            drawGroveAtlasTile(ctx, isPath ? grovePathTile(gx, gy) : groveGrassTile(gx, gy), x, y);
+          } else if (biome.groundRow >= 0 && biomeGround) {
+            // ground under the water so the block keeps its sides
+            const col = Math.floor(pixelHash(gx, gy, 34) * 4);
+            ctx.drawImage(biomeGround, col * 32, biome.groundRow * 32, 32, 32, x - 16, y, 32, 32);
+          } else {
+            drawGroveAtlasTile(ctx, groveGrassTile(gx, gy), x, y);
+          }
+          if (isPond) {
+            drawGroveWaterSurface(ctx, x, y, gx, gy, time, world.frozen);
+            if (world.bridgeSet.has(k)) drawGroveBridge(ctx, x, y);
+          }
+        }
         continue;
       }
 
+      // Procedural fallback when the tile atlas is unavailable (Meadow palette only).
       if (missingSouth) drawGroveCliff(ctx, x, y, 'left', gx, gy);
       if (missingEast) drawGroveCliff(ctx, x, y, 'right', gx, gy);
 
@@ -3726,48 +4529,98 @@
         ctx.fillRect(rx, ry, 2, 2);
       }
 
-      if (world.pond.has(k)) drawGrovePond(ctx, x, y, gx, gy, time);
-      else if (world.pathSet.has(k)) drawGrovePath(ctx, x, y, gx, gy);
+      if (isPond) {
+        if (world.home) drawGrovePond(ctx, x, y, gx, gy, time);
+        else drawGroveWaterSurface(ctx, x, y, gx, gy, time, world.frozen);
+        if (world.bridgeSet.has(k)) drawGroveBridge(ctx, x, y);
+      } else if (isPath) drawGrovePath(ctx, x, y, gx, gy);
       else drawGroveGrass(ctx, x, y, gx, gy, world);
     }
+    drawGroveProps(ctx, world);
   }
 
-  function drawGroveTree(ctx, x, y, tree, index, time, age) {
-    const treesImg = grove.assets && grove.assets.trees;
-    const sapling = age !== null && age < 300;
-    if (!treesImg) {
-      drawGroveTreeProcedural(ctx, x, y, tree, index, time, sapling);
-      return;
-    }
-    const col = Math.max(0, GROVE_TREE_COLORS.indexOf(tree.color));
-    const species = Number(tree.species) % 4;
-    const row = species === 0 ? 1 : species === 1 ? 0 : species === 2 ? 2 : 3;
-    ctx.fillStyle = 'rgba(6, 10, 8, .36)';
-    ctx.fillRect(x - 10, y - 2, 20, 3);
-    ctx.fillRect(x - 6, y - 4, 12, 2);
-    ctx.fillRect(x - 13, y + 1, 26, 1);
-    const sx = col * 64;
-    const sy = row * 80;
+  function drawGroveTreeSprite(ctx, img, sx, sy, x, y, scale, sapling, age) {
+    const w = 64 * scale;
+    const h = 80 * scale;
     if (sapling) {
       const progress = clamp(age / 300, 0.12, 1);
       ctx.save();
       ctx.beginPath();
-      ctx.rect(x - 32, y - 80 + (1 - progress) * 80, 64, 80 * progress);
+      ctx.rect(x - w / 2, y - h + (1 - progress) * h, w, h * progress);
       ctx.clip();
-      ctx.drawImage(treesImg, sx, sy, 64, 80, x - 32, y - 80, 64, 80);
+      ctx.drawImage(img, sx, sy, 64, 80, x - w / 2, y - h, w, h);
       ctx.restore();
     } else {
-      ctx.drawImage(treesImg, sx, sy, 64, 80, x - 32, y - 80, 64, 80);
+      ctx.drawImage(img, sx, sy, 64, 80, x - w / 2, y - h, w, h);
     }
   }
 
-  function drawGroveRock(ctx, x, y, index) {
+  // Trees scale with the focus block they were earned from and grow the species of the field's biome:
+  // Cherry Grove cherries, Autumn maples, Snowy Taiga snow pines, Desert cacti, Bamboo Forest bamboo,
+  // Lavender Fields lavender trees and Mushroom Hollow giant mushrooms come from biome-trees.png;
+  // Meadow's oak, pine, round and blossom trees come from the original five-colour trees.png.
+  // biomeId (the field being drawn) wins over the stored kind so a dragged or legacy tree still matches its field.
+  function drawGroveTree(ctx, x, y, tree, index, time, age, biomeId) {
+    const kind = biomeId ? groveKindForBiome(biomeId, tree) : groveKindOf(tree);
+    // Guard against a tree at the very back: shrink just enough that its crown stays on the canvas.
+    const scale = Math.min(groveTreeScale(tree.minutes), Math.max(0.6, (y - 2) / 80));
+    const sapling = age !== null && age < 300;
+    const treesImg = grove.assets && grove.assets.trees;
+    const biomeTrees = grove.assets && grove.assets.biomeTrees;
+    const shadow = (half) => {
+      ctx.fillStyle = 'rgba(6, 10, 8, .36)';
+      ctx.fillRect(x - half * scale, y - 2, half * 2 * scale, 3);
+      ctx.fillRect(x - half * 0.6 * scale, y - 4, half * 1.2 * scale, 2);
+      ctx.fillRect(x - half * 1.3 * scale, y + 1, half * 2.6 * scale, 1);
+    };
+    if (GROVE_BIOME_TREE_ROW[kind] !== undefined && biomeTrees) {
+      const row = GROVE_BIOME_TREE_ROW[kind];
+      const col = ((Number(tree.variant) || 0) % 4 + 4) % 4;
+      shadow(kind === 'cactus' ? 9 : 12);
+      drawGroveTreeSprite(ctx, biomeTrees, col * 64, row * 80, x, y, scale, sapling, age);
+      return;
+    }
+    if (!treesImg) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+      drawGroveTreeProcedural(ctx, 0, 0, tree, index, time, sapling);
+      ctx.restore();
+      return;
+    }
+    const col = Math.max(0, GROVE_TREE_COLORS.indexOf(tree.color));
+    const row = GROVE_MEADOW_TREE_ROW[kind] !== undefined ? GROVE_MEADOW_TREE_ROW[kind]
+      : kind === 'cherry' || kind === 'lavender' ? 3 : kind === 'snowpine' || kind === 'bamboo' ? 0 : 2;
+    shadow(13);
+    drawGroveTreeSprite(ctx, treesImg, col * 64, row * 80, x, y, scale, sapling, age);
+  }
+
+  // Stones: meadow rocks keep the original sheet; each added biome has its own recoloured row
+  // in biome-rocks.png (rosy stone, autumn brown, frosted ice-blue, sandstone).
+  function drawGroveRock(ctx, x, y, index, biomeId) {
     const rocksImg = grove.assets && grove.assets.rocks;
-    if (!rocksImg) return;
+    const biomeRocks = grove.assets && grove.assets.biomeRocks;
+    const row = GROVE_ROCK_ROW[biomeId];
+    const col = ((Number(index) || 0) % 4 + 4) % 4;
     ctx.fillStyle = 'rgba(6, 10, 8, .32)';
     ctx.fillRect(x - 9, y - 2, 18, 3);
     ctx.fillRect(x - 5, y - 4, 10, 2);
-    ctx.drawImage(rocksImg, (index % 4) * 32, 0, 32, 32, x - 16, y - 32, 32, 32);
+    if (row !== undefined && biomeRocks) {
+      ctx.drawImage(biomeRocks, col * 32, row * 32, 32, 32, x - 16, y - 32, 32, 32);
+    } else if (rocksImg) {
+      ctx.drawImage(rocksImg, col * 32, 0, 32, 32, x - 16, y - 32, 32, 32);
+    }
+  }
+
+  // Isometric hills / peaks / mountains from peaks.png: drawn so the sprite's diamond base sits
+  // exactly on the tile grid (1 tile for a hill, the 2×2 block for a peak or mountain).
+  // (x, y) is the base centre: the tile centre for hills, the 2×2 block centre for bigger peaks.
+  function drawGrovePeak(ctx, x, y, biomeId, size) {
+    const sheet = grove.assets && grove.assets.peaks;
+    const row = GROVE_BIOME_INDEX[biomeId];
+    if (!sheet || row === undefined) return;
+    const col = clamp(Number(size) || 0, 0, 2);
+    ctx.drawImage(sheet, col * 64, row * 72, 64, 72, x - 32, y - 56, 64, 72);
   }
 
   function drawGroveTreeProcedural(ctx, x, y, tree, index, time, sapling) {
@@ -4018,33 +4871,88 @@
     ctx.fillRect(fx + 10, Math.round(fy + 6 + tp * 10), 1, 2);
   }
 
-  function drawGroveWorldLayer(ctx, world, time, celebrateAge, still) {
-    drawGroveIsland(ctx, world, time);
+  function drawGroveButterflies(ctx, world, time) {
+    const sheet = grove.assets && grove.assets.critters;
+    if (!sheet) return;
+    for (const b of world.butterflies) {
+      const t = time * b.s1 + b.ph;
+      const x = Math.round(b.ax + Math.sin(t) * b.r1 + Math.sin(t * 2.3 + 1) * 6);
+      const y = Math.round(b.ay + Math.cos(t * 1.4) * b.r2 + Math.sin(t * 0.7) * 4);
+      const frame = Math.floor(time / 150 + b.ph * 3) & 1;
+      ctx.drawImage(sheet, (b.color * 2 + frame) * 8, 0, 8, 8, x - 4, y - 4, 8, 8);
+    }
+  }
+
+  // A soft pixel diamond around one plot: selection (white, thin) or a drop target (coloured, filled).
+  function drawGroveTileMarker(ctx, gx, gy, color, fill) {
+    const top = groveTileTop(gx, gy);
+    ctx.save();
+    if (fill) {
+      ctx.globalAlpha = 0.18;
+      fillGroveDiamond(ctx, top.x, top.y, color);
+    }
+    ctx.globalAlpha = 0.95;
+    ctx.fillStyle = color;
+    for (let i = 0; i <= 8; i += 2) {
+      ctx.fillRect(top.x + i * 2 - 1, top.y + i, 3, 1);
+      ctx.fillRect(top.x + i * 2 - 1, top.y + 16 - i, 3, 1);
+      ctx.fillRect(top.x - i * 2 - 2, top.y + i, 3, 1);
+      ctx.fillRect(top.x - i * 2 - 2, top.y + 16 - i, 3, 1);
+    }
+    ctx.restore();
+  }
+
+  // One field (island + its trees, rocks, keeper, cat, markers) drawn in field-local buffer space.
+  function drawGroveFieldLayer(ctx, entry, fieldIndex, treesHere, time, celebrateAge, still, sky, shiftX) {
+    const P = PIXEL_COLORS;
+    const world = entry.world;
+    const isHome = fieldIndex === 0;
+    drawGroveIsland(ctx, entry, time);
+
+    const selected = grove.selectedTreeId ? treesHere.find((p) => p.tree.id === grove.selectedTreeId) : null;
+    if (selected) drawGroveTileMarker(ctx, selected.gx, selected.gy, P.white, false);
+    if (grove.drop && grove.drop.fieldIndex === fieldIndex) {
+      drawGroveTileMarker(ctx, grove.drop.gx, grove.drop.gy, grove.drop.valid ? P.yellowLight : P.red, true);
+    }
 
     const entities = [];
-    world.rocks.forEach(([gx, gy], index) => {
-      const c = groveTileCenter(gx, gy);
-      entities.push({ type: 'rock', order: 0, depth: gx + gy, x: c.x, y: c.y + 2, index });
+    world.rocks.forEach((rock, index) => {
+      const c = groveTileCenter(rock.gx, rock.gy);
+      entities.push({ type: 'rock', order: 0, depth: rock.gx + rock.gy + 0.01, x: c.x, y: c.y + 2, index: rock.variant, variant: rock.variant });
     });
-    state.trees.forEach((tree, index) => {
-      const slot = world.slots[index % world.slots.length];
-      const c = groveTileCenter(slot[0], slot[1]);
-      entities.push({ type: 'tree', order: 1, depth: slot[0] + slot[1], x: c.x, y: c.y + 2, tree, index });
+    (world.peaks || []).forEach((peak) => {
+      const c = groveTileCenter(peak.gx, peak.gy);
+      const block = peak.size > 0;
+      entities.push({
+        type: 'peak', order: 0,
+        depth: peak.gx + peak.gy + (block ? 0.98 : 0.03),
+        x: c.x, y: c.y + (block ? 8 : 0), size: peak.size
+      });
     });
-    const firePos = groveTileCenter(world.fire[0], world.fire[1]);
-    entities.push({ type: 'fire', order: 2, depth: world.fire[0] + world.fire[1] + 0.15, x: firePos.x, y: firePos.y + 2 });
-    const heroPos = groveTileCenter(world.hero[0], world.hero[1]);
-    entities.push({ type: 'hero', order: 3, depth: world.hero[0] + world.hero[1] + 0.25, x: heroPos.x, y: heroPos.y + 3 });
-    const catPose = groveCatPose(time, still);
+    const draggingId = grove.drag && grove.drag.kind === 'tree' ? grove.drag.treeId : null;
+    for (const p of treesHere) {
+      if (p.tree.id === draggingId) continue;
+      const c = groveTileCenter(p.gx, p.gy);
+      entities.push({ type: 'tree', order: 1, depth: p.gx + p.gy, x: c.x, y: c.y + 2, tree: p.tree, index: p.index });
+    }
+    if (isHome) {
+      const firePos = groveTileCenter(world.fire[0], world.fire[1]);
+      entities.push({ type: 'fire', order: 2, depth: world.fire[0] + world.fire[1] + 0.15, x: firePos.x, y: firePos.y + 2 });
+      const heroPos = groveTileCenter(world.hero[0], world.hero[1]);
+      entities.push({ type: 'hero', order: 3, depth: world.hero[0] + world.hero[1] + 0.25, x: heroPos.x, y: heroPos.y + 3 });
+    }
+    const catPose = isHome ? groveCatPose(time, still) : null;
     if (catPose) entities.push({ type: 'cat', order: 4, depth: catPose.depth, x: catPose.x, y: catPose.y, pose: catPose });
     entities.sort((a, b) => a.depth - b.depth || a.x - b.x || a.order - b.order);
 
     for (const ent of entities) {
       if (ent.type === 'tree') {
         const age = grove.celebrateId === ent.tree.id ? celebrateAge : null;
-        drawGroveTree(ctx, ent.x, ent.y, ent.tree, ent.index, time, still ? null : age);
+        drawGroveTree(ctx, ent.x, ent.y, ent.tree, ent.index, time, still ? null : age, world.biome);
       } else if (ent.type === 'rock') {
-        drawGroveRock(ctx, ent.x, ent.y, ent.index);
+        drawGroveRock(ctx, ent.x, ent.y, ent.index, world.biome);
+      } else if (ent.type === 'peak') {
+        drawGrovePeak(ctx, ent.x, ent.y, world.biome, ent.size);
       } else if (ent.type === 'fire') {
         drawGroveCampfire(ctx, ent.x, ent.y, time);
       } else if (ent.type === 'cat') {
@@ -4053,12 +4961,37 @@
         drawGroveHero(ctx, ent.x, ent.y, time);
       }
     }
+
+    // The tree being dragged follows the pointer; it snaps onto a valid plot under it.
+    if (draggingId && grove.drag) {
+      const tree = state.trees.find((t) => t.id === draggingId);
+      if (tree) {
+        let gx = grove.drag.x - shiftX;
+        let gy = grove.drag.y;
+        if (grove.drop && grove.drop.valid && grove.drop.fieldIndex === fieldIndex) {
+          const c = groveTileCenter(grove.drop.gx, grove.drop.gy);
+          gx = c.x;
+          gy = c.y + 2;
+        }
+        if (gx > -40 && gx < 520) {
+          ctx.save();
+          ctx.globalAlpha = 0.84;
+          // The preview is drawn in the field under the pointer, so it already shows that biome's tree.
+          drawGroveTree(ctx, Math.round(gx), Math.round(gy), tree, 0, time, null, world.biome);
+          ctx.restore();
+        }
+      }
+    }
+
+    if (!still && sky && sky.daylight > 0.2) drawGroveButterflies(ctx, world, time);
   }
 
-  function drawGroveParticles(ctx, world, time, celebrateAge, still) {
+  // Fireflies + drifting leaves / petals / snow puffs, drawn in field-local buffer space.
+  function drawGroveFieldAmbient(ctx, entry, time) {
     const P = PIXEL_COLORS;
+    const world = entry.world;
+    const leafColors = GROVE_LEAF_COLORS[world.biome] || GROVE_LEAF_COLORS.meadow;
 
-    // Fireflies
     for (const f of world.fireflies) {
       const fx = Math.round(f.x + Math.sin(time * f.speed + f.phase) * 14);
       const fy = Math.round(f.y + Math.cos(time * f.speed * 1.3 + f.phase * 1.7) * 8);
@@ -4075,35 +5008,40 @@
     }
     ctx.globalAlpha = 1;
 
-    // Slow drifting leaves
-    const leafColors = [P.green, P.red, P.blue, P.yellow, P.grayLight];
     for (const leaf of world.leaves) {
       const t = (time * leaf.speed + leaf.phase) % 1;
       const lx = Math.round(leaf.x + Math.sin(t * Math.PI * 2 + leaf.phase * 6) * 10 + t * leaf.drift);
       const ly = Math.round(leaf.y + t * 110);
       ctx.globalAlpha = Math.sin(Math.PI * t) * 0.85;
-      ctx.fillStyle = leafColors[leaf.tone];
+      ctx.fillStyle = leafColors[leaf.tone % leafColors.length];
       ctx.fillRect(lx, ly, 2, 2);
       ctx.fillRect(lx + (Math.floor(t * 8) % 2 ? 1 : -1), ly + 1, 1, 1);
     }
     ctx.globalAlpha = 1;
+  }
 
-    // New-tree sparkles
-    if (!still && grove.celebrateId && celebrateAge < 1700) {
-      const index = state.trees.findIndex((tree) => tree.id === grove.celebrateId);
-      if (index < 0) return;
-      const slot = world.slots[index % world.slots.length];
-      const base = groveTileCenter(slot[0], slot[1]);
-      const prog = celebrateAge / 1700;
-      for (let i = 0; i < 12; i++) {
-        if (prog > 0.7 && i % 2) continue;
-        const angle = (i / 12) * Math.PI * 2 + i * 0.7;
-        const radius = 14 + prog * 24 + (i % 3) * 3;
-        const px = Math.round(base.x + Math.cos(angle) * radius);
-        const py = Math.round(base.y + 2 - 24 + Math.sin(angle) * radius * 0.55 - prog * 12);
-        ctx.fillStyle = i % 3 === 0 ? P.yellowLight : i % 3 === 1 ? P.greenLight : P.blueLight;
-        ctx.fillRect(px, py, 2, 2);
-      }
+  function drawGroveSparkles(ctx, worlds, placements, cam, celebrateAge, still) {
+    if (still || !grove.celebrateId || celebrateAge >= 1700) return;
+    const P = PIXEL_COLORS;
+    let fieldIndex = -1;
+    let spot = null;
+    for (let i = 0; i < worlds.length && fieldIndex < 0; i++) {
+      const found = (placements.get(worlds[i].fieldId) || []).find((p) => p.tree.id === grove.celebrateId);
+      if (found) { fieldIndex = i; spot = found; }
+    }
+    if (fieldIndex < 0 || !spot) return;
+    const base = groveTileCenter(spot.gx, spot.gy);
+    const bx = base.x + fieldIndex * GROVE_FIELD_GAP - cam;
+    const by = base.y + 2 - 24;
+    const prog = celebrateAge / 1700;
+    for (let i = 0; i < 12; i++) {
+      if (prog > 0.7 && i % 2) continue;
+      const angle = (i / 12) * Math.PI * 2 + i * 0.7;
+      const radius = 14 + prog * 24 + (i % 3) * 3;
+      const px = Math.round(bx + Math.cos(angle) * radius);
+      const py = Math.round(by + Math.sin(angle) * radius * 0.55 - prog * 12);
+      ctx.fillStyle = i % 3 === 0 ? P.yellowLight : i % 3 === 1 ? P.greenLight : P.blueLight;
+      ctx.fillRect(px, py, 2, 2);
     }
   }
 
@@ -4158,13 +5096,50 @@
     ctx.globalAlpha = 1;
   }
 
+  // Signature of what the worlds depend on: field list, biomes and every field's own grid size.
+  function groveFieldSignature() {
+    const grids = groveFieldGridMap();
+    return (state.fields || []).map((f) => f.id + ':' + f.biome + ':' + (grids.get(f.id) || GROVE_BASE_GRID)).join('|');
+  }
+
+  // One cached world per field; only fields whose grid/biome changed are rebuilt.
+  function ensureGroveWorlds() {
+    if (!Array.isArray(state.fields) || !state.fields.length) state.fields = normalizeFields(null);
+    const sig = groveFieldSignature();
+    if (grove.worldKey === sig && grove.worlds.length === state.fields.length) return;
+    const grids = groveFieldGridMap();
+    const prev = new Map(grove.worlds.map((w) => [w.fieldId, w]));
+    grove.worlds = state.fields.map((field, index) => {
+      const biome = GROVE_BIOMES[field.biome] ? field.biome : 'meadow';
+      const grid = grids.get(field.id) || GROVE_BASE_GRID;
+      const cached = prev.get(field.id);
+      if (cached && cached.biome === biome && cached.grid === grid) return cached;
+      return { fieldId: field.id, biome, grid, world: buildGroveWorld(grid, biome, index, field) };
+    });
+    grove.worldKey = sig;
+    grove.fieldIndex = clamp(grove.fieldIndex, 0, Math.max(0, state.fields.length - 1));
+  }
+
+  // Trees grouped by field id for drawing and hit-testing: [{ tree, index, gx, gy }].
+  function groveTreePlacements() {
+    const map = new Map();
+    const ids = new Set((state.fields || []).map((f) => f.id));
+    state.trees.forEach((tree, index) => {
+      if (!tree.tile || !tree.field || !ids.has(tree.field)) return;
+      if (!map.has(tree.field)) map.set(tree.field, []);
+      map.get(tree.field).push({ tree, index, gx: tree.tile[0], gy: tree.tile[1] });
+    });
+    return map;
+  }
+
   function drawGroveScene(ctx, time, celebrateAge, still) {
-    const grid = groveGridSizeForLevel(groveLevelFor(state.trees.length));
-    if (!grove.world || grove.world.grid !== grid) grove.world = buildGroveWorld(grid);
-    const world = grove.world;
+    ensureGroveWorlds();
+    const worlds = grove.worlds;
+    const baseWorld = worlds[0].world;
     const info = getIndiaTimeInfo(new Date());
     const elapsed = Math.max(0, time - grove.openAt);
-    const weather = getGroveWeather(info, elapsed, still);
+    const viewBiome = (worlds[clamp(grove.fieldIndex, 0, worlds.length - 1)] || worlds[0]).biome;
+    const weather = getGroveWeatherFor(viewBiome, info, elapsed, still);
     const sky = applyGroveWeatherToSky(computeGroveSky(info), weather);
     updateGroveSkyStatus(info, sky);
     if (els.groveStage) {
@@ -4172,11 +5147,20 @@
       if (els.groveStage.dataset.weather !== label) els.groveStage.dataset.weather = label;
     }
 
+    // Camera: eases to the chosen field, or follows the pointer while panning.
+    const maxCam = Math.max(0, (worlds.length - 1) * GROVE_FIELD_GAP);
+    grove.cameraTargetX = clamp(grove.cameraTargetX, 0, maxCam);
+    const panning = Boolean(grove.drag && grove.drag.kind === 'pan');
+    if (still || panning || Math.abs(grove.cameraX - grove.cameraTargetX) < 0.6) grove.cameraX = grove.cameraTargetX;
+    else grove.cameraX += (grove.cameraTargetX - grove.cameraX) * 0.2;
+    const cam = Math.round(grove.cameraX);
+    grove.frameCam = cam;
+
     ctx.clearRect(0, 0, 480, 280);
     ctx.imageSmoothingEnabled = false;
-    drawGroveSky(ctx, world, time, sky, weather);
+    drawGroveSky(ctx, baseWorld, time, sky, weather);
 
-    // The island, trees, hero and campfire are lit separately from the sky.
+    // Islands, trees, props and the keeper are lit separately from the sky.
     if (!grove.layerCanvas) {
       grove.layerCanvas = document.createElement('canvas');
       grove.layerCanvas.width = 480;
@@ -4185,7 +5169,15 @@
     const lctx = grove.layerCanvas.getContext('2d');
     lctx.clearRect(0, 0, 480, 280);
     lctx.imageSmoothingEnabled = false;
-    drawGroveWorldLayer(lctx, world, time, celebrateAge, still);
+    const placements = groveTreePlacements();
+    for (let i = 0; i < worlds.length; i++) {
+      const shiftX = i * GROVE_FIELD_GAP - cam;
+      if (shiftX <= -476 || shiftX >= 476) continue;
+      lctx.save();
+      lctx.translate(shiftX, 0);
+      drawGroveFieldLayer(lctx, worlds[i], i, placements.get(worlds[i].fieldId) || [], time, celebrateAge, still, sky, shiftX);
+      lctx.restore();
+    }
     lctx.save();
     lctx.globalCompositeOperation = 'source-atop';
     if (sky.nightAlpha > 0.004) {
@@ -4206,8 +5198,17 @@
     lctx.restore();
     ctx.drawImage(grove.layerCanvas, 0, 0);
 
-    drawGroveParticles(ctx, world, time, celebrateAge, still);
-    drawGroveWeather(ctx, world, time, weather, still);
+    // Ambient life follows each visible field; weather and new-tree sparkles sit above everything.
+    for (let i = 0; i < worlds.length; i++) {
+      const shiftX = i * GROVE_FIELD_GAP - cam;
+      if (shiftX <= -432 || shiftX >= 432) continue;
+      ctx.save();
+      ctx.translate(shiftX, 0);
+      drawGroveFieldAmbient(ctx, worlds[i], time);
+      ctx.restore();
+    }
+    drawGroveSparkles(ctx, worlds, placements, cam, celebrateAge, still);
+    drawGroveWeather(ctx, baseWorld, time, weather, still);
   }
 
   function getGroveFocusMinutes() {
@@ -4228,26 +5229,39 @@
   function updateGroveUI() {
     if (!els.groveBtnCount) return;
     const count = state.trees.length;
-    const level = groveLevelFor(count); // internal growth step only; levels are never shown
     const focus = getGroveFocusMinutes();
-    const grid = groveGridSizeForLevel(level);
 
     els.groveBtnCount.textContent = String(count);
     if (els.groveBtn) els.groveBtn.setAttribute('aria-label', groveButtonLabel());
     els.groveTreesHud.textContent = String(count).padStart(2, '0');
     els.groveFocusHud.textContent = fmtDur(focus);
-    if (els.groveCanvas) els.groveCanvas.setAttribute('aria-label', groveCanvasLabel(grid, count, focus));
+    if (els.groveCanvas) els.groveCanvas.setAttribute('aria-label', groveCanvasLabel());
     if (els.groveClock) {
       const info = getIndiaTimeInfo();
       updateGroveSkyStatus(info, computeGroveSky(info));
     }
+    syncGroveFieldBar();
+    renderGroveTreeTip();
     updateGroveCallBtn();
   }
 
-  // The canvas label names Chai only while it is away (sitting by the pond).
-  function groveCanvasLabel(grid, count, focus) {
+  // The canvas label describes the visible field, every field's biome and size, and names Chai only while away.
+  function groveCanvasLabel() {
+    const count = state.trees.length;
+    const fields = state.fields && state.fields.length ? state.fields : normalizeFields(null);
+    const grids = groveFieldGridMap(fields);
+    const index = clamp(grove.fieldIndex, 0, fields.length - 1);
+    const current = fields[index];
+    const currentBiome = GROVE_BIOMES[current.biome] || GROVE_BIOMES.meadow;
+    const grid = grids.get(current.id) || GROVE_BASE_GRID;
+    const fieldNote = fields.length > 1
+      ? ` ${fields.length} fields: ${fields.map((f) => {
+          const g = grids.get(f.id) || GROVE_BASE_GRID;
+          return `${(GROVE_BIOMES[f.biome] || GROVE_BIOMES.meadow).name} ${g} by ${g}`;
+        }).join(', ')}.`
+      : '';
     const catNote = cat.away ? ` ${state.cat.name} the cat is sitting sadly by the pond.` : '';
-    return `Pixel art floating island, ${grid} by ${grid} tiles, with ${count} planted tree${count === 1 ? '' : 's'}. Focus time completed: ${fmtDur(focus)}.${catNote}`;
+    return `Pixel art floating island: ${currentBiome.name} field, ${grid} by ${grid} tiles, with ${count} planted tree${count === 1 ? '' : 's'} in ${fields.length} field${fields.length === 1 ? '' : 's'}.${fieldNote} Focus time completed: ${fmtDur(getGroveFocusMinutes())}. Drag a tree to move it to another plot or field.${catNote}`;
   }
 
   // "Call back" in the grove only appears while Chai is away; clicking it sends Chai home.
@@ -4261,15 +5275,453 @@
       els.groveCallBtn.hidden = !away;
       if (els.groveCallLabel) els.groveCallLabel.textContent = `Call ${name} back`;
       els.groveCallBtn.setAttribute('aria-label', `Call ${name} back \u2014 ${name} walks home and returns to the screen`);
-      if (els.groveCanvas) {
-        const count = state.trees.length;
-        els.groveCanvas.setAttribute('aria-label', groveCanvasLabel(groveGridSizeForLevel(groveLevelFor(count)), count, getGroveFocusMinutes()));
-      }
+      if (els.groveCanvas) els.groveCanvas.setAttribute('aria-label', groveCanvasLabel());
       if (!away && hadFocus && els.groveDialog && els.groveDialog.open) {
         const done = els.groveDialog.querySelector('.grove-done-btn');
         if (done) done.focus({ preventScroll: true });
       }
       refreshGroveStatic();
+    }
+  }
+
+  /* ---------- Fields, moving trees, the picker and the Garden board ---------- */
+
+  function groveAnnounce(text) {
+    if (!els.groveLive) return;
+    els.groveLive.textContent = text;
+  }
+
+  function syncGroveFieldBar() {
+    if (!els.groveFieldName) return;
+    const fields = state.fields && state.fields.length ? state.fields : normalizeFields(null);
+    const total = fields.length;
+    const index = clamp(grove.fieldIndex, 0, total - 1);
+    const biome = GROVE_BIOMES[fields[index].biome] || GROVE_BIOMES.meadow;
+    els.groveFieldName.textContent = total > 1 ? `Field ${index + 1}/${total} \u00b7 ${biome.name}` : biome.name;
+    const multi = total > 1;
+    if (els.groveFieldPrev) { els.groveFieldPrev.hidden = !multi; els.groveFieldPrev.disabled = index <= 0; }
+    if (els.groveFieldNext) { els.groveFieldNext.hidden = !multi; els.groveFieldNext.disabled = index >= total - 1; }
+    if (els.groveAddFieldBtn) {
+      const full = total >= GROVE_MAX_FIELDS;
+      const next = groveNextBiomeUnlock();
+      els.groveAddFieldBtn.disabled = full;
+      els.groveAddFieldBtn.title = full
+        ? `All ${GROVE_MAX_FIELDS} biomes already have a field`
+        : next ? `Add a field \u2014 next unlock: ${next.biome.name} after ${next.at} focus sessions` : 'Add a field';
+    }
+    if (els.groveCanvas) els.groveCanvas.setAttribute('aria-label', groveCanvasLabel());
+  }
+
+  function groveGoToField(index, options = {}) {
+    const total = (state.fields || []).length || 1;
+    const next = clamp(index, 0, total - 1);
+    const changed = next !== grove.fieldIndex;
+    grove.fieldIndex = next;
+    grove.cameraTargetX = next * GROVE_FIELD_GAP;
+    if (options.instant || reducedMotion()) grove.cameraX = grove.cameraTargetX;
+    // A selected tree stays selected across fields, so it can be tapped onto a plot in another field.
+    syncGroveFieldBar();
+    renderGroveTreeTip();
+    if (changed || options.announce) {
+      const f = state.fields[next];
+      const biome = GROVE_BIOMES[f.biome] || GROVE_BIOMES.meadow;
+      groveAnnounce(`Field ${next + 1} of ${total} \u2014 ${biome.name}`);
+    }
+    refreshGroveStatic();
+  }
+
+  // The info chip shown while a tree is selected or dragged.
+  function renderGroveTreeTip() {
+    if (!els.groveTreeTip) return;
+    const drag = grove.drag && grove.drag.kind === 'tree' ? grove.drag : null;
+    if (drag) {
+      const tree = state.trees.find((t) => t.id === drag.treeId);
+      els.groveTreeTip.hidden = false;
+      let kindLabel = tree ? (GROVE_KIND_NAMES[groveKindOf(tree)] || 'Tree') : '';
+      if (tree && grove.drop && grove.drop.valid) {
+        const dropField = state.fields[grove.drop.fi];
+        if (dropField) kindLabel = GROVE_KIND_NAMES[groveKindForBiome(dropField.biome, tree)] || kindLabel;
+      }
+      if (els.groveTreeTipTitle) els.groveTreeTipTitle.textContent = tree ? `${kindLabel} \u00b7 ${tree.minutes} min` : 'Move tree';
+      if (els.groveTreeTipText) els.groveTreeTipText.textContent = grove.drop && grove.drop.valid
+        ? (tree && grove.drop.fi !== state.fields.findIndex((f) => f.id === tree.field) ? 'Release to transplant it here' : 'Release to plant it here')
+        : (grove.drop && grove.drop.reason) || 'Find a free plot';
+      return;
+    }
+    const tree = grove.selectedTreeId ? state.trees.find((t) => t.id === grove.selectedTreeId) : null;
+    if (!tree) { els.groveTreeTip.hidden = true; return; }
+    els.groveTreeTip.hidden = false;
+    if (els.groveTreeTipTitle) els.groveTreeTipTitle.textContent = `${GROVE_KIND_NAMES[groveKindOf(tree)] || 'Tree'} \u00b7 ${tree.minutes} min \u00b7 ${groveTreeScale(tree.minutes)}\u00d7`;
+    if (els.groveTreeTipText) els.groveTreeTipText.textContent = 'Drag to move, or tap a free plot';
+  }
+
+  // Buffer-space helpers: client point -> 480x280 canvas coords, and the nearest plot.
+  function groveCanvasPoint(clientX, clientY) {
+    const cv = els.groveCanvas;
+    if (!cv) return null;
+    const r = cv.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    return { x: (clientX - r.left) * 480 / r.width, y: (clientY - r.top) * 280 / r.height };
+  }
+
+  function groveTileAt(bufferX, bufferY) {
+    const worlds = grove.worlds || [];
+    if (!worlds.length) return null;
+    const cam = Math.round(grove.cameraX);
+    const worldX = bufferX + cam;
+    const fi = clamp(Math.floor((worldX + GROVE_FIELD_GAP / 2) / GROVE_FIELD_GAP), 0, worlds.length - 1);
+    const localX = worldX - fi * GROVE_FIELD_GAP;
+    // A plot's centre is at x = 240 + (gx - gy) * 16, y = 46 + (gx + gy) * 8 + 8.
+    const tx = (localX - GROVE_ORIGIN_X) / 16;
+    const ty = (bufferY - GROVE_ORIGIN_Y) / 8;
+    const gx = Math.round((tx + ty - 1) / 2);
+    const gy = Math.round((ty - tx - 1) / 2);
+    const top = groveTileTop(gx, gy);
+    const inside = Math.abs(localX - top.x) / 16 + Math.abs(bufferY - (top.y + 8)) / 8 <= 1.12 && Math.abs(localX - GROVE_ORIGIN_X) <= 216;
+    return { fi, gx, gy, inside };
+  }
+
+  // Why a tree may (not) be planted on a plot: '' means the plot is free and roomy enough.
+  function grovePlaceError(tree, fi, gx, gy) {
+    const field = state.fields[fi];
+    const entry = grove.worlds[fi];
+    if (!field || !entry || !entry.world.leftoverSet.has(groveTileKey(gx, gy))) return 'Not a tree plot';
+    if (!groveTreeFitsTile(tree.minutes, gx, gy)) return 'Needs a roomier plot towards the front';
+    if (state.trees.some((t) => t.id !== tree.id && t.field === field.id && t.tile && t.tile[0] === gx && t.tile[1] === gy)) return 'That plot is taken';
+    return '';
+  }
+
+  function groveDropTest(tree, bufferX, bufferY) {
+    const hit = groveTileAt(bufferX, bufferY);
+    if (!hit) return null;
+    const error = hit.inside ? grovePlaceError(tree, hit.fi, hit.gx, hit.gy) : 'Drop on a free plot';
+    return { ...hit, valid: !error, reason: error };
+  }
+
+  // Top-most (front-most) tree whose canopy or trunk contains the buffer point.
+  function groveTreeAt(bufferX, bufferY) {
+    ensureGroveWorlds();
+    const cam = Math.round(grove.cameraX);
+    const placements = groveTreePlacements();
+    let best = null;
+    for (let fi = 0; fi < grove.worlds.length; fi++) {
+      const shift = fi * GROVE_FIELD_GAP - cam;
+      for (const p of placements.get(grove.worlds[fi].fieldId) || []) {
+        const c = groveTileCenter(p.gx, p.gy);
+        const bx = c.x + shift;
+        const by = c.y + 2;
+        const s = groveTreeScale(p.tree.minutes);
+        const halfW = 13 * s + 3;
+        if (bufferX < bx - halfW || bufferX > bx + halfW || bufferY < by - 68 * s || bufferY > by + 5) continue;
+        const depth = p.gx + p.gy;
+        const dist = Math.abs(bufferX - bx) + Math.abs(bufferY - by);
+        if (!best || depth > best.depth || (depth === best.depth && dist < best.dist)) {
+          best = { fi, tree: p.tree, depth, dist, x: bx, y: by };
+        }
+      }
+    }
+    return best;
+  }
+
+  function moveGroveTree(treeId, fi, gx, gy) {
+    const tree = state.trees.find((t) => t.id === treeId);
+    const field = state.fields[fi];
+    if (!tree || !field) return false;
+    if (grovePlaceError(tree, fi, gx, gy)) return false;
+    if (tree.field === field.id && tree.tile && tree.tile[0] === gx && tree.tile[1] === gy) return false;
+    tree.field = field.id;
+    tree.tile = [gx, gy];
+    tree.status = 'moved';
+    // Moving a tree into another biome transplants it into that biome's own species.
+    groveApplyBiomeKind(tree, field.biome);
+    grove.selectedTreeId = tree.id;
+    saveState();
+    updateGroveUI();
+    refreshGroveStatic();
+    const biome = GROVE_BIOMES[field.biome] || GROVE_BIOMES.meadow;
+    groveAnnounce(`${GROVE_KIND_NAMES[groveKindOf(tree)] || 'Tree'} moved to ${biome.name}, field ${fi + 1}`);
+    return true;
+  }
+
+  function onGrovePointerDown(event) {
+    if (!els.groveCanvas || !els.groveDialog || !els.groveDialog.open) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    const pt = groveCanvasPoint(event.clientX, event.clientY);
+    if (!pt) return;
+    if (event.target !== els.groveCanvas) return;
+    ensureGroveWorlds();
+    const hit = groveTreeAt(pt.x, pt.y);
+    try { els.groveCanvas.setPointerCapture(event.pointerId); } catch (err) { /* ignore */ }
+    event.preventDefault();
+    if (hit) {
+      grove.drag = { kind: 'tree', pointerId: event.pointerId, treeId: hit.tree.id, startX: event.clientX, startY: event.clientY, x: pt.x, y: pt.y, moved: false };
+      grove.drop = null;
+    } else {
+      grove.drag = { kind: 'pan', pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, startCamX: grove.cameraTargetX, rectWidth: els.groveCanvas.getBoundingClientRect().width || 480, moved: false, startBuffer: pt };
+    }
+  }
+
+  function onGrovePointerMove(event) {
+    const d = grove.drag;
+    if (!d || event.pointerId !== d.pointerId) return;
+    const dxPx = event.clientX - d.startX;
+    const dyPx = event.clientY - d.startY;
+    if (d.kind === 'tree') {
+      if (!d.moved && Math.abs(dxPx) + Math.abs(dyPx) < 5) return;
+      const pt = groveCanvasPoint(event.clientX, event.clientY);
+      if (!pt) return;
+      d.moved = true;
+      d.x = pt.x;
+      d.y = pt.y;
+      const tree = state.trees.find((t) => t.id === d.treeId);
+      grove.drop = tree ? groveDropTest(tree, pt.x, pt.y) : null;
+      renderGroveTreeTip();
+      refreshGroveStatic();
+    } else {
+      if (!d.moved && Math.abs(dxPx) < 4) return;
+      d.moved = true;
+      const shift = dxPx * 480 / (d.rectWidth || 480);
+      const maxCam = Math.max(0, (grove.worlds.length - 1) * GROVE_FIELD_GAP);
+      grove.cameraTargetX = clamp(d.startCamX - shift, 0, maxCam);
+      grove.cameraX = grove.cameraTargetX;
+      const fi = clamp(Math.round(grove.cameraTargetX / GROVE_FIELD_GAP), 0, Math.max(0, grove.worlds.length - 1));
+      if (fi !== grove.fieldIndex) { grove.fieldIndex = fi; syncGroveFieldBar(); }
+      refreshGroveStatic();
+    }
+  }
+
+  function onGrovePointerEnd(event) {
+    const d = grove.drag;
+    if (!d || event.pointerId !== d.pointerId) return;
+    try { els.groveCanvas.releasePointerCapture(event.pointerId); } catch (err) { /* ignore */ }
+    grove.drag = null;
+    if (d.kind === 'tree') {
+      const tree = state.trees.find((t) => t.id === d.treeId);
+      const drop = grove.drop;
+      grove.drop = null;
+      if (!tree) { renderGroveTreeTip(); return; }
+      if (!d.moved) {
+        // A tap selects the tree (another tap deselects it).
+        grove.selectedTreeId = grove.selectedTreeId === tree.id ? null : tree.id;
+        groveAnnounce(grove.selectedTreeId
+          ? `${GROVE_KIND_NAMES[groveKindOf(tree)] || 'Tree'}, ${tree.minutes} minutes. Drag it or tap a free plot to move it.`
+          : 'Tree deselected');
+      } else if (drop && drop.valid) {
+        if (!moveGroveTree(tree.id, drop.fi, drop.gx, drop.gy)) {
+          grove.selectedTreeId = tree.id;
+          groveAnnounce('Tree stays where it was');
+        }
+      } else {
+        grove.selectedTreeId = tree.id;
+        groveAnnounce(`${GROVE_KIND_NAMES[groveKindOf(tree)] || 'Tree'} stays here \u2014 ${drop && drop.reason ? drop.reason : 'not a plot'}`);
+      }
+      renderGroveTreeTip();
+      refreshGroveStatic();
+      return;
+    }
+    // Pan finished.
+    if (d.moved) {
+      const total = grove.worlds.length;
+      grove.fieldIndex = clamp(Math.round(grove.cameraTargetX / GROVE_FIELD_GAP), 0, Math.max(0, total - 1));
+      grove.cameraTargetX = grove.fieldIndex * GROVE_FIELD_GAP;
+      syncGroveFieldBar();
+      const f = state.fields[grove.fieldIndex];
+      if (f) groveAnnounce(`Field ${grove.fieldIndex + 1} of ${total} \u2014 ${(GROVE_BIOMES[f.biome] || GROVE_BIOMES.meadow).name}`);
+      refreshGroveStatic();
+      return;
+    }
+    // A tap on the ground: move the selected tree here when it is a free plot, else deselect.
+    if (grove.selectedTreeId) {
+      const tree = state.trees.find((t) => t.id === grove.selectedTreeId);
+      const tile = groveTileAt(d.startBuffer.x, d.startBuffer.y);
+      if (tree && tile && tile.inside) {
+        if (!grovePlaceError(tree, tile.fi, tile.gx, tile.gy)) {
+          moveGroveTree(tree.id, tile.fi, tile.gx, tile.gy);
+          renderGroveTreeTip();
+          return;
+        }
+      }
+      grove.selectedTreeId = null;
+      groveAnnounce('Selection cleared');
+    }
+    renderGroveTreeTip();
+    refreshGroveStatic();
+  }
+
+  function onGrovePointerCancel(event) {
+    const d = grove.drag;
+    if (!d || event.pointerId !== d.pointerId) return;
+    grove.drag = null;
+    grove.drop = null;
+    renderGroveTreeTip();
+    refreshGroveStatic();
+  }
+
+  function onGroveWheel(event) {
+    if (!els.groveDialog || !els.groveDialog.open) return;
+    if (!grove.worlds || grove.worlds.length <= 1) return;
+    const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+    if (!delta) return;
+    event.preventDefault();
+    const maxCam = (grove.worlds.length - 1) * GROVE_FIELD_GAP;
+    grove.cameraTargetX = clamp(grove.cameraTargetX + delta * 0.9, 0, maxCam);
+    grove.cameraX = grove.cameraTargetX;
+    const fi = clamp(Math.round(grove.cameraTargetX / GROVE_FIELD_GAP), 0, grove.worlds.length - 1);
+    if (fi !== grove.fieldIndex) { grove.fieldIndex = fi; syncGroveFieldBar(); }
+    clearTimeout(grove.wheelTimer);
+    grove.wheelTimer = setTimeout(() => {
+      if (!els.groveDialog || !els.groveDialog.open || (grove.drag && grove.drag.kind === 'pan')) return;
+      grove.fieldIndex = clamp(Math.round(grove.cameraTargetX / GROVE_FIELD_GAP), 0, grove.worlds.length - 1);
+      grove.cameraTargetX = grove.fieldIndex * GROVE_FIELD_GAP;
+      syncGroveFieldBar();
+      renderGroveTreeTip();
+      refreshGroveStatic();
+    }, 180);
+    refreshGroveStatic();
+  }
+
+  // ---- Add-field picker ----
+  function renderFieldOptions() {
+    if (!els.biomeList) return;
+    const total = state.fields.length;
+    const full = total >= GROVE_MAX_FIELDS;
+    const sessions = groveSessions();
+    els.biomeList.innerHTML = GROVE_BIOME_IDS.map((id) => {
+      const b = GROVE_BIOMES[id];
+      const taken = groveBiomeTaken(id); // one field per biome: a used biome can never be picked again
+      const unlockAt = groveBiomeUnlockAt(id);
+      // Rigid ladder: a biome stays locked until its own fixed focus-session milestone is reached.
+      const locked = !taken && sessions < unlockAt;
+      const disabled = full || taken || locked;
+      const blurb = locked
+        ? `Unlocks after ${unlockAt} focus session${unlockAt === 1 ? '' : 's'} \u2014 you have ${sessions}`
+        : b.blurb;
+      return `<button class="biome-option${taken ? ' is-taken' : ''}${locked ? ' is-locked' : ''}" type="button" data-biome="${esc(id)}" data-unlock="${unlockAt}"${disabled ? ' disabled' : ''}>
+        <span class="biome-swatch" style="--sw1:${b.sw1};--sw2:${b.sw2}" aria-hidden="true"></span>
+        <span class="biome-copy"><span class="biome-name">${esc(b.name)}</span><span class="biome-blurb">${esc(blurb)}</span></span>
+        <span class="biome-count">${taken ? 'In garden' : locked ? 'Locked' : 'New'}</span>
+      </button>`;
+    }).join('');
+    if (els.fieldCountNote) {
+      const next = groveNextBiomeUnlock();
+      if (full) els.fieldCountNote.textContent = `${total} of ${GROVE_MAX_FIELDS} fields used \u2014 every biome has its field.`;
+      else if (next) els.fieldCountNote.textContent = `${total} of ${GROVE_MAX_FIELDS} fields used \u2014 next unlock: ${next.biome.name} after ${next.at} focus sessions (${sessions} so far).`;
+      else els.fieldCountNote.textContent = `${total} of ${GROVE_MAX_FIELDS} fields used \u2014 one field per biome.`;
+    }
+    if (els.fieldManage) {
+      const removable = state.fields.map((f, index) => ({ f, index })).filter(({ f, index }) => index > 0 && !state.trees.some((t) => t.field === f.id));
+      if (removable.length) {
+        els.fieldManage.hidden = false;
+        els.fieldManage.innerHTML = `<span class="field-manage-label">Remove an empty field</span>` + removable.map(({ f, index }) => {
+          const b = GROVE_BIOMES[f.biome] || GROVE_BIOMES.meadow;
+          return `<button class="biome-remove" type="button" data-remove-field="${esc(f.id)}" aria-label="Remove empty ${esc(b.name)} field, field ${index + 1}">${esc(b.name)}</button>`;
+        }).join('');
+      } else {
+        els.fieldManage.hidden = true;
+        els.fieldManage.innerHTML = '';
+      }
+    }
+  }
+
+  function openFieldDialog() {
+    if (!els.fieldDialog || els.fieldDialog.open) return;
+    if (state.fields.length >= GROVE_MAX_FIELDS) {
+      groveAnnounce(`Every biome already has a field \u2014 the garden holds ${GROVE_MAX_FIELDS} fields`);
+      return;
+    }
+    renderFieldOptions();
+    els.fieldDialog.showModal();
+    requestAnimationFrame(() => {
+      const first = els.biomeList && els.biomeList.querySelector('.biome-option:not(:disabled)');
+      const card = els.fieldDialog.querySelector('.field-card');
+      if (first) first.focus({ preventScroll: true });
+      else if (card) card.focus({ preventScroll: true });
+    });
+  }
+
+  function closeFieldDialog() {
+    if (els.fieldDialog && els.fieldDialog.open) els.fieldDialog.close();
+  }
+
+  function addGroveField(biomeId) {
+    // The picker is the only way a field (and its biome) is created: one field per biome, never a duplicate,
+    // and only after the rigid focus-session ladder has unlocked that biome.
+    if (!GROVE_BIOMES[biomeId] || groveBiomeTaken(biomeId) || !groveBiomeUnlocked(biomeId)) return false;
+    const biome = biomeId;
+    if (state.fields.length >= GROVE_MAX_FIELDS) return false;
+    const field = { id: uid(), biome };
+    state.fields.push(field);
+    const index = state.fields.length - 1;
+    saveState();
+    grove.fieldIndex = index;
+    grove.cameraTargetX = index * GROVE_FIELD_GAP;
+    if (reducedMotion()) grove.cameraX = grove.cameraTargetX;
+    grove.selectedTreeId = null;
+    closeFieldDialog();
+    updateGroveUI();
+    ensureGroveWorlds();
+    refreshGroveStatic();
+    const b = GROVE_BIOMES[biome];
+    groveAnnounce(`${b.name} field added \u2014 field ${index + 1} of ${state.fields.length}`);
+    return true;
+  }
+
+  function removeGroveField(fieldId) {
+    const index = state.fields.findIndex((f) => f.id === fieldId);
+    if (index <= 0) return false;
+    if (state.trees.some((t) => t.field === fieldId)) return false;
+    state.fields.splice(index, 1);
+    if (grove.fieldIndex > index) grove.fieldIndex -= 1;
+    grove.fieldIndex = clamp(grove.fieldIndex, 0, state.fields.length - 1);
+    grove.cameraTargetX = grove.fieldIndex * GROVE_FIELD_GAP;
+    grove.cameraX = grove.cameraTargetX;
+    saveState();
+    updateGroveUI();
+    ensureGroveWorlds();
+    renderFieldOptions();
+    refreshGroveStatic();
+    groveAnnounce('Field removed');
+    return true;
+  }
+
+  // ---- Garden board (synced leaderboard) ----
+  function openBoardDialog() {
+    if (!els.boardDialog || els.boardDialog.open) return;
+    syncBoardEntry();
+    renderGroveBoard();
+    els.boardDialog.showModal();
+    requestAnimationFrame(() => {
+      const card = els.boardDialog.querySelector('.board-card');
+      if (card) card.focus({ preventScroll: true });
+    });
+  }
+
+  function closeBoardDialog() {
+    if (els.boardDialog && els.boardDialog.open) els.boardDialog.close();
+  }
+
+  function renderGroveBoard() {
+    if (!els.boardRows) return;
+    const rows = (state.board || []).slice().sort((a, b) => b.trees - a.trees || b.minutes - a.minutes || b.fields - a.fields || a.name.localeCompare(b.name));
+    if (!rows.length) {
+      els.boardRows.innerHTML = '<li class="board-empty">No rows yet \u2014 plant a tree and your pet appears here.</li>';
+    } else {
+      els.boardRows.innerHTML = rows.map((row, i) => {
+        const me = row.id === DEVICE_ID;
+        const label = `Number ${i + 1}: ${row.name}, ${row.trees} tree${row.trees === 1 ? '' : 's'}, ${fmtDur(row.minutes)} focus, ${row.fields} field${row.fields === 1 ? '' : 's'}${me ? ', this device' : ''}`;
+        return `<li class="board-row${me ? ' is-me' : ''}" aria-label="${esc(label)}">
+          <span class="board-rank">${i + 1}</span>
+          <span class="board-pet"><b>${esc(row.name)}</b>${me ? '<small>This device</small>' : ''}</span>
+          <span class="board-stat">${row.trees}</span>
+          <span class="board-stat">${esc(fmtDur(row.minutes))}</span>
+          <span class="board-stat">${row.fields}</span>
+        </li>`;
+      }).join('');
+    }
+    if (els.boardNote) {
+      els.boardNote.textContent = rows.length <= 1
+        ? 'Only this device is on the board so far \u2014 open the same sync file on another device and its pet joins here.'
+        : `${rows.length} pets on the board \u00b7 saved in your tasks file`;
     }
   }
 
@@ -4351,10 +5803,20 @@
     // The cat card shares the cat's preview clock with the panel flag.
     cat.panelOpen = true;
     cat.previewLast = 0;
+    grove.drag = null;
+    grove.drop = null;
+    grove.selectedTreeId = null;
+    ensureGroveWorlds();
     updateGroveUI();
     const newest = state.trees.length ? state.trees[state.trees.length - 1] : null;
     const recent = Boolean(newest) && grove.lastPlantedAt > 0 && (performance.now() - grove.lastPlantedAt < 20000);
     grove.celebrateId = (celebrate || recent) && newest ? newest.id : null;
+    // If the newest tree landed on a field of its own, open the garden there so it is visible.
+    const newestField = newest ? state.fields.findIndex((f) => f.id === newest.field) : -1;
+    if (celebrate && newestField >= 0 && newestField !== grove.fieldIndex) grove.fieldIndex = newestField;
+    grove.fieldIndex = clamp(grove.fieldIndex, 0, Math.max(0, state.fields.length - 1));
+    grove.cameraTargetX = grove.fieldIndex * GROVE_FIELD_GAP;
+    grove.cameraX = grove.cameraTargetX;
     grove.openAt = performance.now();
     applyGroveView();
     els.groveDialog.showModal();
@@ -4367,6 +5829,10 @@
   function onGroveClosed() {
     stopGroveLoop();
     grove.celebrateId = null;
+    grove.drag = null;
+    grove.drop = null;
+    grove.selectedTreeId = null;
+    clearTimeout(grove.wheelTimer);
     cat.panelOpen = false;
     cat.previewLast = 0;
     if (els.groveBtn) els.groveBtn.setAttribute('aria-expanded', 'false');
@@ -7404,6 +8870,50 @@
     els.groveDialog.addEventListener('click', (event) => { if (event.target === els.groveDialog) closeGrove(); });
     els.groveDialog.addEventListener('close', onGroveClosed);
     els.groveDialog.querySelectorAll('[data-grove-close]').forEach((btn) => btn.addEventListener('click', closeGrove));
+
+    // Garden canvas: drag a tree to move it, drag the ground (or wheel) to pan, tap to select.
+    if (els.groveCanvas) {
+      els.groveCanvas.addEventListener('pointerdown', onGrovePointerDown);
+      els.groveCanvas.addEventListener('pointermove', onGrovePointerMove);
+      els.groveCanvas.addEventListener('pointerup', onGrovePointerEnd);
+      els.groveCanvas.addEventListener('pointercancel', onGrovePointerCancel);
+      els.groveCanvas.addEventListener('wheel', onGroveWheel, { passive: false });
+    }
+    if (els.groveFieldPrev) els.groveFieldPrev.addEventListener('click', () => groveGoToField(grove.fieldIndex - 1, { announce: true }));
+    if (els.groveFieldNext) els.groveFieldNext.addEventListener('click', () => groveGoToField(grove.fieldIndex + 1, { announce: true }));
+    if (els.groveAddFieldBtn) els.groveAddFieldBtn.addEventListener('click', openFieldDialog);
+    if (els.groveBoardBtn) els.groveBoardBtn.addEventListener('click', openBoardDialog);
+    if (els.fieldDialog) {
+      els.fieldDialog.addEventListener('click', (event) => { if (event.target === els.fieldDialog) closeFieldDialog(); });
+      els.fieldDialog.querySelectorAll('[data-field-close]').forEach((btn) => btn.addEventListener('click', closeFieldDialog));
+      els.fieldDialog.addEventListener('close', () => {
+        if (els.groveDialog && els.groveDialog.open && els.groveAddFieldBtn && !els.groveAddFieldBtn.disabled) els.groveAddFieldBtn.focus({ preventScroll: true });
+      });
+      if (els.biomeList) els.biomeList.addEventListener('click', (event) => {
+        const opt = event.target.closest('[data-biome]');
+        if (opt && !opt.disabled) addGroveField(opt.dataset.biome);
+      });
+      if (els.fieldManage) els.fieldManage.addEventListener('click', (event) => {
+        const btn = event.target.closest('[data-remove-field]');
+        if (!btn) return;
+        const fieldId = btn.dataset.removeField;
+        if (removeGroveField(fieldId)) {
+          const next = els.fieldManage.querySelector('[data-remove-field]');
+          if (next) next.focus({ preventScroll: true });
+          else {
+            const first = els.biomeList && els.biomeList.querySelector('.biome-option:not(:disabled)');
+            if (first) first.focus({ preventScroll: true });
+          }
+        }
+      });
+    }
+    if (els.boardDialog) {
+      els.boardDialog.addEventListener('click', (event) => { if (event.target === els.boardDialog) closeBoardDialog(); });
+      els.boardDialog.querySelectorAll('[data-board-close]').forEach((btn) => btn.addEventListener('click', closeBoardDialog));
+      els.boardDialog.addEventListener('close', () => {
+        if (els.groveDialog && els.groveDialog.open && els.groveBoardBtn) els.groveBoardBtn.focus({ preventScroll: true });
+      });
+    }
     if (els.groveCallBtn) els.groveCallBtn.addEventListener('click', () => {
       unlockCatAudio();
       if (!cat.away) return;
@@ -7631,6 +9141,7 @@
         if (!parsed) return;
         state = parsed;
         ui.format = parsed.settings.timeFormat === '12' ? '12' : '24';
+        settleGrovePlacement();
         renderAll();
       } catch (err) { /* ignore malformed cross-tab writes */ }
     });
@@ -7675,7 +9186,12 @@
     HOUR_H = computeHourH();
     if (!Array.isArray(state.trees)) state.trees = [];
     state.cat = normalizeCat(state.cat);
+    state.fields = normalizeFields(state.fields);
+    state.board = normalizeBoard(state.board);
+    state.garden = normalizeGarden(state.garden, state.trees.length, state.fields);
+    settleGrovePlacement();
     ensureTreesForDone();
+    settleGrovePlacement();
     // Blocks left unfinished when their day ended have already been swept into Inbox.
     const swept = sweepPastTasks();
     if (swept) state.updatedAt = Math.max(Date.now(), (state.updatedAt || 0) + 1);
@@ -7688,6 +9204,51 @@
     if (!state.writer) state.writer = DEVICE_ID;
     saveState({ touch: false, skipSync: true });
     scrollBoardToInitial();
+
+    // Test hook: inspect the generated terrain of every field without touching state.
+    window.TDTBGarden = Object.freeze({
+      fields: () => (state.fields || []).map((field) => {
+        const t = groveTerrainFor(field);
+        return {
+          id: field.id, biome: field.biome, grid: groveFieldGridMap().get(field.id) || GROVE_BASE_GRID,
+          home: Boolean(t.home), waterKind: t.waterKind, frozen: Boolean(t.frozen),
+          waterTiles: [...t.waterSet].sort(), bridgeTiles: [...t.bridgeSet].sort(),
+          pathTiles: t.pathList.map(([x, y]) => x + ',' + y).sort(),
+          peaks: t.peaks.map((p) => `${p.gx},${p.gy}:${p.size}`).sort(),
+          rocks: t.rocks.length
+        };
+      }),
+      // Free tree plots of a field, in the order the garden would fill them (optional grid override for tests).
+      plots: (index, gridOverride) => {
+        const field = (state.fields || [])[index];
+        if (!field) return [];
+        const grid = gridOverride || groveFieldGridMap().get(field.id) || GROVE_BASE_GRID;
+        return groveStageTiles(grid, groveTerrainFor(field)).leftover.map(([x, y]) => [x, y]);
+      },
+      // Rigid biome unlock ladder: session count, next locked biome, and every biome's milestone/state.
+      sessions: () => groveSessions(),
+      nextUnlock: () => {
+        const next = groveNextBiomeUnlock();
+        return next ? { biome: next.id, name: next.biome.name, at: next.at } : null;
+      },
+      biomes: () => GROVE_BIOME_IDS.map((id) => ({
+        id, name: GROVE_BIOMES[id].name, trees: GROVE_BIOMES[id].trees.slice(), taken: groveBiomeTaken(id),
+        unlockAt: groveBiomeUnlockAt(id), unlocked: groveBiomeUnlocked(id)
+      })),
+      // Placed trees per field with their stored species, plus how many trees wait unplaced.
+      trees: () => {
+        const rows = (state.fields || []).map((f) => ({ field: f.id, biome: f.biome, kinds: {}, total: 0 }));
+        const byId = new Map(rows.map((r) => [r.field, r]));
+        let unplaced = 0;
+        for (const tree of state.trees || []) {
+          const row = tree.field ? byId.get(tree.field) : null;
+          if (!row) { unplaced += 1; continue; }
+          row.total += 1;
+          row.kinds[tree.kind] = (row.kinds[tree.kind] || 0) + 1;
+        }
+        return { fields: rows, unplaced };
+      }
+    });
 
     window.TDTBSync = Object.freeze({
       connect: (handle) => {

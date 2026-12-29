@@ -1827,6 +1827,7 @@ body.is-drafting, body.is-drafting * {
   top: 10px;
   left: 10px;
   z-index: 4;
+  pointer-events: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1845,6 +1846,100 @@ body.is-drafting, body.is-drafting * {
 .grove-hud-right b { color: var(--accent); }
 .grove-card.is-zoomed .grove-hud { padding: 7px 10px; font-size: 9px; }
 .grove-card.is-zoomed .grove-hud b { font-size: 11.5px; }
+
+/* Stage controls: field pager (bottom-left), add field (bottom-right), selected tree tip. */
+.grove-fieldbar {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.grove-chip {
+  height: 24px;
+  min-width: 24px;
+  padding: 0 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--pastel-mint);
+  color: var(--ink);
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  transition: background .16s ease, color .16s ease, opacity .16s ease;
+}
+.grove-chip .icon { width: 12px; height: 12px; color: var(--ink-2); }
+button.grove-chip:hover:not(:disabled) { background: var(--pastel-sage); }
+button.grove-chip:disabled { cursor: default; opacity: .45; }
+.grove-chip[hidden] { display: none; }
+.grove-field-name {
+  height: 24px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  border-radius: 6px;
+  background: var(--pastel-mint);
+  color: var(--ink);
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.grove-chip-add {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 5;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+.grove-chip-add:disabled { cursor: default; opacity: .5; }
+.grove-tree-tip {
+  position: absolute;
+  left: 10px;
+  bottom: 40px;
+  z-index: 5;
+  max-width: calc(100% - 20px);
+  padding: 4px 8px 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  border-radius: 6px;
+  background: var(--tip-bg);
+  color: var(--tip-ink);
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  pointer-events: none;
+}
+.grove-tree-tip[hidden] { display: none; }
+.grove-tree-tip b {
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+.grove-tree-tip span { opacity: .82; font-weight: 500; }
+.grove-card.is-zoomed .grove-fieldbar,
+.grove-card.is-zoomed .grove-chip-add { bottom: 14px; }
+.grove-card.is-zoomed .grove-fieldbar { left: 14px; }
+.grove-card.is-zoomed .grove-chip-add { right: 14px; }
+.grove-card.is-zoomed .grove-tree-tip { left: 14px; bottom: 46px; }
 
 /* Chai card */
 .chai-card {
@@ -2382,6 +2477,181 @@ body.is-drafting, body.is-drafting * {
 }
 .help-foot { margin-top: 14px; padding-top: 0; border-top: 0; }
 
+/* Add a field: biome picker */
+.field-card { width: min(640px, 100%); }
+.field-lead {
+  margin: 14px 0 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.55;
+  color: var(--ink-3);
+}
+.field-card:focus, .board-card:focus { outline: none; }
+.biome-list {
+  margin: 14px -4px 0;
+  padding: 4px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-height: min(60vh, 430px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.biome-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 9px 12px 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  text-align: left;
+  transition: background .16s ease, border-color .16s ease;
+}
+.biome-option:hover:not(:disabled),
+.biome-option:focus-visible { background: var(--surface-2); border-color: var(--border-strong); }
+.biome-option:disabled { cursor: default; opacity: .5; }
+.biome-option.is-taken { background: var(--well); }
+.biome-option.is-taken .biome-name { color: var(--ink-3); }
+.biome-option.is-locked { background: var(--well); }
+.biome-option.is-locked .biome-name { color: var(--ink-3); }
+.biome-option.is-locked .biome-swatch { filter: grayscale(.55); }
+.biome-swatch {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border: 1px solid rgba(0, 0, 0, .18);
+  border-radius: 6px;
+  background: linear-gradient(135deg, var(--sw1) 0 50%, var(--sw2) 50% 100%);
+}
+.biome-copy { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.biome-name {
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1.1;
+  color: var(--ink);
+}
+.biome-blurb { font-size: 12px; font-weight: 500; line-height: 1.4; color: var(--ink-3); }
+.biome-count {
+  flex: none;
+  padding: 0 8px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--well);
+  color: var(--ink-3);
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.biome-remove {
+  flex: none;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink-3);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  transition: background .16s ease, border-color .16s ease, color .16s ease;
+}
+.biome-remove:hover { background: var(--surface-2); border-color: var(--border-strong); color: var(--ink); }
+.field-manage { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.field-manage[hidden] { display: none; }
+.field-manage-label {
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.field-note {
+  margin: 12px 0 0;
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1.6;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+/* Garden board (leaderboard) */
+.board-card { width: min(600px, 100%); }
+.board-cols, .board-row {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 54px 68px 52px;
+  align-items: center;
+  gap: 8px;
+}
+.board-cols {
+  margin-top: 16px;
+  padding: 0 12px 6px;
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.board-cols span:not(:nth-child(2)) { text-align: right; }
+.board-cols span:first-child { text-align: left; }
+.board-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.board-row {
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.board-row.is-me { background: var(--accent-tint); border-color: var(--accent); }
+.board-rank {
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--ink-3);
+}
+.board-row:nth-child(1) .board-rank { color: var(--accent); }
+.board-pet { min-width: 0; display: flex; align-items: baseline; gap: 8px; }
+.board-pet b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1.15;
+  color: var(--ink);
+}
+.board-pet small {
+  flex: none;
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.board-stat {
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.board-empty { padding: 18px 12px; border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); font-size: 13px; color: var(--ink-3); }
+.board-foot { margin-top: 14px; padding-top: 0; border-top: 0; }
+
 /* ==========================================================================
    9. Floating Chai overlay (ambient)
    ========================================================================== */
@@ -2644,11 +2914,13 @@ body.is-drafting, body.is-drafting * {
 @media (max-height: 760px) {
   .grove-dialog { padding: 12px 18px; }
 }
-@media (max-height: 740px) {
-  .help-list { margin-top: 12px; }
-  .help-item { padding: 9px 0; }
-  .help-item p { font-size: 13px; line-height: 1.55; }
-  .help-foot { margin-top: 10px; }
+@media (max-height: 920px) {
+  .help-list { margin-top: 10px; }
+  .help-item { padding: 7px 0; gap: 12px; }
+  .help-item p { font-size: 12.5px; line-height: 1.5; }
+  .help-item h3 { line-height: 1.6; }
+  .help-foot { margin-top: 8px; }
+  .help-foot .btn { height: 34px; }
 }
 @media (max-height: 700px) {
   .grove-dialog { padding: 8px 16px; }
@@ -2835,6 +3107,15 @@ body.is-drafting, body.is-drafting * {
   .grove-foot-actions { flex-direction: column; align-items: stretch; }
   .grove-done-btn { width: 100%; }
 
+  /* Stage controls tighten for phone widths */
+  .grove-fieldbar { left: 8px; bottom: 8px; gap: 3px; }
+  .grove-chip-add { right: 8px; bottom: 8px; }
+  .grove-field-name { padding: 0 6px; }
+  .grove-card.is-zoomed .grove-fieldbar { left: 8px; bottom: 8px; }
+  .grove-card.is-zoomed .grove-chip-add { right: 8px; bottom: 8px; }
+  .grove-card.is-zoomed .grove-tree-tip { left: 8px; bottom: 40px; }
+  .grove-tree-tip { left: 8px; bottom: 40px; }
+
   /* Search board & help: stack controls and give results the full width */
   .search-bar { flex-wrap: wrap; }
   .search-input-wrap { flex: 1 1 100%; }
@@ -2844,6 +3125,14 @@ body.is-drafting, body.is-drafting * {
   .search-results { max-height: min(46dvh, 360px); }
   .help-item { grid-template-columns: 1fr; gap: 4px; padding: 12px 0; }
   .help-item h3 { line-height: 1.5; }
+  .board-cols, .board-row { grid-template-columns: 22px minmax(0, 1fr) 42px 56px 40px; gap: 6px; padding-left: 9px; padding-right: 9px; }
+  .board-pet { flex-direction: column; gap: 1px; }
+  .board-pet b { font-size: 18px; }
+  .board-stat { font-size: 11px; }
+  .biome-list { grid-template-columns: 1fr; max-height: min(52vh, 430px); }
+  .biome-option { gap: 9px; padding: 8px 9px; }
+  .biome-name { font-size: 18px; }
+  .biome-blurb { font-size: 11.5px; }
 }
 @media (max-width: 480px) {
   .task-card { column-gap: 9px; }
@@ -2863,6 +3152,9 @@ body.is-drafting, body.is-drafting * {
   .grove-count-wrap { padding: 0 5px 0 4px; gap: 3px; }
   .grove-tool { height: 28px; padding: 0 8px; gap: 4px; font-size: 11px; }
   .grove-tool-icon { width: 28px; padding: 0; }
+  #groveAddFieldBtn span { display: none; }
+  #groveAddFieldBtn { width: 24px; padding: 0; }
+  .grove-field-name { font-size: 7.5px; padding: 0 5px; }
   .topbar .icon-btn { width: 30px; height: 30px; }
   #quickAddBtn { padding: 0 9px; }
 }
