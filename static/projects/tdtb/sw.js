@@ -1,5 +1,5 @@
-﻿/* TDTB service worker â€” network first, cache as the offline safety net. */
-const CACHE = 'tdtb-v34';
+/* TDTB service worker - network first (revalidating every file), cache as the offline safety net. */
+const CACHE = 'tdtb-v37';
 const SHELL = [
   './',
   './index.html',
@@ -67,12 +67,16 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
+  // `cache: 'no-cache'` revalidates with the server on every request, so an online visit can
+  // never be answered with an old script/style from the browser's HTTP cache after an update.
   event.respondWith(
-    fetch(request)
+    fetch(request, { cache: 'no-cache' })
       .then((response) => {
         if (response && response.ok && response.type === 'basic') {
           const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => {});
+          // Navigations (including cache-busting ?v= launches) are cached under the shell key.
+          const key = request.mode === 'navigate' ? './index.html' : request;
+          caches.open(CACHE).then((cache) => cache.put(key, copy)).catch(() => {});
         }
         return response;
       })

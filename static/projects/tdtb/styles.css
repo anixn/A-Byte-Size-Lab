@@ -2514,9 +2514,6 @@ button.grove-chip:disabled { cursor: default; opacity: .45; }
 .biome-option:disabled { cursor: default; opacity: .5; }
 .biome-option.is-taken { background: var(--well); }
 .biome-option.is-taken .biome-name { color: var(--ink-3); }
-.biome-option.is-locked { background: var(--well); }
-.biome-option.is-locked .biome-name { color: var(--ink-3); }
-.biome-option.is-locked .biome-swatch { filter: grayscale(.55); }
 .biome-swatch {
   width: 30px;
   height: 30px;

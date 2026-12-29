@@ -39,6 +39,8 @@
   const STORAGE_KEY = 'tdtb.state.v2';
   const DEVICE_KEY = 'tdtb.device.v1';
   const APP_VERSION = 7;
+  // Must match CACHE in sw.js. The build watchdog reloads an open window when sw.js moves on.
+  const APP_BUILD = 'tdtb-v37';
   const DEVICE_ID = getDeviceId();
   const TREE_MIN_MINUTES = 25;
   const GROVE_LEVEL_SIZE = 5;
@@ -5303,11 +5305,8 @@
     if (els.groveFieldNext) { els.groveFieldNext.hidden = !multi; els.groveFieldNext.disabled = index >= total - 1; }
     if (els.groveAddFieldBtn) {
       const full = total >= GROVE_MAX_FIELDS;
-      const next = groveNextBiomeUnlock();
       els.groveAddFieldBtn.disabled = full;
-      els.groveAddFieldBtn.title = full
-        ? `All ${GROVE_MAX_FIELDS} biomes already have a field`
-        : next ? `Add a field \u2014 next unlock: ${next.biome.name} after ${next.at} focus sessions` : 'Add a field';
+      els.groveAddFieldBtn.title = full ? `All ${GROVE_MAX_FIELDS} biomes already have a field` : 'Add a field';
     }
     if (els.groveCanvas) els.groveCanvas.setAttribute('aria-label', groveCanvasLabel());
   }
@@ -5585,28 +5584,23 @@
     if (!els.biomeList) return;
     const total = state.fields.length;
     const full = total >= GROVE_MAX_FIELDS;
-    const sessions = groveSessions();
-    els.biomeList.innerHTML = GROVE_BIOME_IDS.map((id) => {
+    // Only unlocked biomes are listed: future biomes (and their session requirements) stay hidden
+    // until their milestone opens them. Already-planted fields always stay visible.
+    const visible = GROVE_BIOME_IDS.filter((id) => groveBiomeUnlocked(id) || groveBiomeTaken(id));
+    els.biomeList.innerHTML = visible.map((id) => {
       const b = GROVE_BIOMES[id];
       const taken = groveBiomeTaken(id); // one field per biome: a used biome can never be picked again
-      const unlockAt = groveBiomeUnlockAt(id);
-      // Rigid ladder: a biome stays locked until its own fixed focus-session milestone is reached.
-      const locked = !taken && sessions < unlockAt;
-      const disabled = full || taken || locked;
-      const blurb = locked
-        ? `Unlocks after ${unlockAt} focus session${unlockAt === 1 ? '' : 's'} \u2014 you have ${sessions}`
-        : b.blurb;
-      return `<button class="biome-option${taken ? ' is-taken' : ''}${locked ? ' is-locked' : ''}" type="button" data-biome="${esc(id)}" data-unlock="${unlockAt}"${disabled ? ' disabled' : ''}>
+      const disabled = full || taken;
+      return `<button class="biome-option${taken ? ' is-taken' : ''}" type="button" data-biome="${esc(id)}"${disabled ? ' disabled' : ''}>
         <span class="biome-swatch" style="--sw1:${b.sw1};--sw2:${b.sw2}" aria-hidden="true"></span>
-        <span class="biome-copy"><span class="biome-name">${esc(b.name)}</span><span class="biome-blurb">${esc(blurb)}</span></span>
-        <span class="biome-count">${taken ? 'In garden' : locked ? 'Locked' : 'New'}</span>
+        <span class="biome-copy"><span class="biome-name">${esc(b.name)}</span><span class="biome-blurb">${esc(b.blurb)}</span></span>
+        <span class="biome-count">${taken ? 'In garden' : 'New'}</span>
       </button>`;
     }).join('');
     if (els.fieldCountNote) {
-      const next = groveNextBiomeUnlock();
-      if (full) els.fieldCountNote.textContent = `${total} of ${GROVE_MAX_FIELDS} fields used \u2014 every biome has its field.`;
-      else if (next) els.fieldCountNote.textContent = `${total} of ${GROVE_MAX_FIELDS} fields used \u2014 next unlock: ${next.biome.name} after ${next.at} focus sessions (${sessions} so far).`;
-      else els.fieldCountNote.textContent = `${total} of ${GROVE_MAX_FIELDS} fields used \u2014 one field per biome.`;
+      els.fieldCountNote.textContent = full
+        ? `${total} of ${GROVE_MAX_FIELDS} fields used \u2014 every biome has its field.`
+        : `${total} of ${GROVE_MAX_FIELDS} fields used \u2014 one field per biome.`;
     }
     if (els.fieldManage) {
       const removable = state.fields.map((f, index) => ({ f, index })).filter(({ f, index }) => index > 0 && !state.trees.some((t) => t.field === f.id));
@@ -9168,11 +9162,63 @@
     } catch (err) { /* restricted history environment */ }
   }
 
+  // Keep an always-open window current: every few seconds (and whenever it regains focus) check
+  // sw.js for a newer cache tag. When the build moved on, navigate once with a fresh cache-busting
+  // query so the window reloads the latest HTML, scripts and service worker without a manual hard refresh.
+  function watchForNewBuild() {
+    if (!window.fetch) return;
+    let checking = false;
+    let reloaded = false;
+    const check = () => {
+      if (checking || reloaded || document.hidden) return;
+      checking = true;
+      fetch('sw.js', { cache: 'no-store' })
+        .then((res) => (res.ok ? res.text() : ''))
+        .then((text) => {
+          const m = /const CACHE\s*=\s*'([^']+)'/.exec(text || '');
+          if (!m || m[1] === APP_BUILD || reloaded) return;
+          // Never loop if a deploy is half-written: at most two reloads per target build per tab.
+          try {
+            const key = 'tdtb.reloads.' + m[1];
+            const count = Number(sessionStorage.getItem(key) || 0);
+            if (count >= 2) return;
+            sessionStorage.setItem(key, String(count + 1));
+          } catch (err) { /* sessionStorage unavailable: reload once per page anyway */ }
+          reloaded = true;
+          try {
+            const url = new URL(window.location.href);
+            url.searchParams.set('v', String(Date.now()));
+            window.location.replace(url.toString());
+          } catch (err) {
+            window.location.reload();
+          }
+        })
+        .catch(() => {})
+        .then(() => { checking = false; });
+    };
+    setInterval(check, 6000);
+    window.addEventListener('focus', check);
+    window.addEventListener('online', check);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  }
+
   function registerServiceWorker() {
     if (!('serviceWorker' in navigator)) return;
     if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') return;
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch((err) => {
+      // A window opened before a new build keeps its old scripts in memory. When a fresh sw.js
+      // takes over, reload once so this window switches to the latest files too.
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      let reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController || reloaded) return;
+        reloaded = true;
+        window.location.reload();
+      });
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
+        // Always check sw.js for a newer cache version on every load.
+        reg.update().catch(() => {});
+      }).catch((err) => {
         console.warn('TDTB: service worker not registered', err);
       });
     });
@@ -9207,6 +9253,7 @@
 
     // Test hook: inspect the generated terrain of every field without touching state.
     window.TDTBGarden = Object.freeze({
+      build: APP_BUILD,
       fields: () => (state.fields || []).map((field) => {
         const t = groveTerrainFor(field);
         return {
@@ -9271,6 +9318,7 @@
     setInterval(tick, 10000);
     setInterval(pollSyncRemote, 5000);
     registerServiceWorker();
+    watchForNewBuild();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
