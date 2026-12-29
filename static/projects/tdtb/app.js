@@ -44,9 +44,9 @@
   const GROVE_LEVEL_SIZE = 5;
   const CAT_NAME_DEFAULT = 'Chai';
   const CAT_PREFS_KEY = 'tdtb.cat.prefs.v1';
-  // Appearance is device-local (not part of the synced state). Graphite (dark) is the default.
+  // Appearance is device-local (not part of the synced state). Monochrome (dark) is the default.
   const THEME_KEY = 'tdtb.theme.v1';
-  const THEME_COLORS = { dark: '#17181b', light: '#f0f0f0' };
+  const THEME_COLORS = { dark: '#1d1e20', light: '#ffffff' };
 
   const DAYS_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const DAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -594,7 +594,9 @@
     assets: null,
     layerCanvas: null,
     moonCanvas: null,
-    pulseTimer: null
+    pulseTimer: null,
+    // View preference for the dialog (in-memory): zoomed = cat panel hidden + wider dialog.
+    zoomed: false
   };
 
   const els = {};
@@ -605,6 +607,8 @@
     els.nowBtn = $('#nowBtn');
     els.formatToggle = $('#formatToggle');
     els.themeToggle = $('#themeToggle');
+    els.searchBtn = $('#searchBtn');
+    els.helpBtn = $('#helpBtn');
     els.quickAddBtn = $('#quickAddBtn');
     els.menuBtn = $('#menuBtn');
     els.menuPanel = $('#menuPanel');
@@ -663,21 +667,23 @@
     els.groveBtn = $('#groveBtn');
     els.groveBtnCount = $('#groveBtnCount');
     els.groveDialog = $('#groveDialog');
+    els.groveCard = $('#groveCard');
+    els.groveTitleName = $('#groveTitleName');
+    els.helpCatNames = document.querySelectorAll('.help-cat-name');
     els.groveCanvas = $('#groveCanvas');
     els.groveStage = $('#groveStage');
-    els.groveLevel = $('#groveLevel');
-    els.groveLevelWrap = $('#groveLevelWrap');
-    els.grovePips = $('#grovePips');
     els.groveTreesHud = $('#groveTreesHud');
     els.groveFocusHud = $('#groveFocusHud');
     els.grovePhase = $('#grovePhase');
     els.groveClock = $('#groveClock');
-    els.groveHint = $('#groveHint');
+    els.grovePanelBtn = $('#grovePanelBtn');
+    els.grovePanelLabel = $('#grovePanelLabel');
+    els.grovePanelIcon = $('#grovePanelIcon');
+    els.groveHelpBtn = $('#groveHelpBtn');
+    els.groveBelow = $('#groveBelow');
     els.groveCallBtn = $('#groveCallBtn');
     els.groveCallLabel = $('#groveCallLabel');
 
-    els.petBtn = $('#petBtn');
-    els.petBtnLevel = $('#petBtnLevel');
     els.petPanel = $('#petPanel');
     els.catPanelClose = $('#catPanelClose');
     els.catPreview = $('#catPreview');
@@ -700,8 +706,6 @@
     els.catRoamState = $('#catRoamState');
     els.catPurrToggle = $('#catPurrToggle');
     els.catPurrState = $('#catPurrState');
-    els.catStats = $('#catStats');
-    els.catHint = $('#catHint');
     els.catActions = $('#catActions');
     els.catSession = $('#catSession');
     els.catFocusBtn = $('#catFocusBtn');
@@ -722,6 +726,14 @@
     els.catThought = $('#catThought');
     els.catFocusTime = $('#catFocusTime');
     els.catLive = $('#catLive');
+
+    els.searchDialog = $('#searchDialog');
+    els.searchInput = $('#searchInput');
+    els.searchDate = $('#searchDate');
+    els.searchClear = $('#searchClear');
+    els.searchResults = $('#searchResults');
+    els.searchStatus = $('#searchStatus');
+    els.helpDialog = $('#helpDialog');
   }
 
   /* ------------------------------------------------------------------------
@@ -1442,7 +1454,6 @@
     const tone = LANES[lane];
     let dot = 'is-inbox';
     const laneLabel = tone.short;
-    const cardColor = tone.color;
     let clock = '';
 
     if (isTimedLane(lane)) {
@@ -1454,7 +1465,7 @@
     }
 
     const title = esc(task.title);
-    return `<article class="task-card" draggable="true" data-id="${task.id}" style="--card-color:${cardColor}">
+    return `<article class="task-card" draggable="true" data-id="${task.id}" style="--card-color:${tone.color};--card-deep:${tone.deep}">
       <button class="checkbox" type="button" role="checkbox" aria-checked="false" draggable="false" data-action="toggle" aria-label="${esc(`Mark ${task.title} as done`)}">${icon('check')}</button>
       <div class="task-main">
         <button class="task-title" type="button" draggable="false" data-action="edit">${title}</button>
@@ -1744,14 +1755,14 @@
     const short = truncate(task.title, 36);
     if (treePlanted) {
       const message = treePlanted.expanded
-        ? `Tree planted \u2014 island grew to Lv ${treePlanted.level}!`
+        ? 'Tree planted \u2014 the island grew!'
         : treePlanted.leveledUp
-          ? `Tree planted \u2014 grove leveled up to Lv ${treePlanted.level}!`
-          : 'Tree planted in your grove!';
+          ? 'Tree planted \u2014 the garden grew!'
+          : 'Tree planted in your garden!';
       showToast(message, {
         action: 'Undo',
         onAction: () => restoreTasks(snapshot, 'Tree unplanted'),
-        altAction: 'View grove',
+        altAction: 'View garden',
         onAltAction: () => openGrove(true),
         duration: 5200
       });
@@ -4206,28 +4217,26 @@
     }, 0);
   }
 
+  // Top-bar entry wording: the Garden and its tree count, never the cat's bond level.
+  function groveButtonLabel() {
+    const count = state.trees.length;
+    return cat.away
+      ? `Open Garden \u2014 ${state.cat.name} is away`
+      : `Open Garden \u2014 ${count} tree${count === 1 ? '' : 's'} planted`;
+  }
+
   function updateGroveUI() {
     if (!els.groveBtnCount) return;
     const count = state.trees.length;
-    const level = groveLevelFor(count);
-    const pips = count % GROVE_LEVEL_SIZE;
+    const level = groveLevelFor(count); // internal growth step only; levels are never shown
     const focus = getGroveFocusMinutes();
     const grid = groveGridSizeForLevel(level);
-    const maxed = grid >= GROVE_MAX_GRID;
 
     els.groveBtnCount.textContent = String(count);
-    els.groveBtn.setAttribute('aria-label', `Open your pixel grove \u2014 ${count} tree${count === 1 ? '' : 's'}, level ${level}`);
-    els.groveLevel.textContent = String(level);
-    els.groveLevelWrap.setAttribute('aria-label', `Grove level ${level}, ${pips} of ${GROVE_LEVEL_SIZE} trees toward the next level`);
-    els.grovePips.innerHTML = Array.from({ length: GROVE_LEVEL_SIZE }, (_, i) => `<i${i < pips ? ' class="on"' : ''}></i>`).join('');
+    if (els.groveBtn) els.groveBtn.setAttribute('aria-label', groveButtonLabel());
     els.groveTreesHud.textContent = String(count).padStart(2, '0');
     els.groveFocusHud.textContent = fmtDur(focus);
-    if (els.groveHint) {
-      els.groveHint.innerHTML = maxed
-        ? 'Finish a timed block of <b>25 min or more</b> to plant a tree. The island is fully grown \u2014 every 5 trees still levels up your grove.'
-        : `Finish a timed block of <b>25 min or more</b> to plant a tree. Every 5 trees levels up and grows the island \u2014 next at Lv ${level + 1}.`;
-    }
-    if (els.groveCanvas) els.groveCanvas.setAttribute('aria-label', groveCanvasLabel(level, grid, count, focus));
+    if (els.groveCanvas) els.groveCanvas.setAttribute('aria-label', groveCanvasLabel(grid, count, focus));
     if (els.groveClock) {
       const info = getIndiaTimeInfo();
       updateGroveSkyStatus(info, computeGroveSky(info));
@@ -4236,9 +4245,9 @@
   }
 
   // The canvas label names Chai only while it is away (sitting by the pond).
-  function groveCanvasLabel(level, grid, count, focus) {
+  function groveCanvasLabel(grid, count, focus) {
     const catNote = cat.away ? ` ${state.cat.name} the cat is sitting sadly by the pond.` : '';
-    return `Pixel art floating island at level ${level}, ${grid} by ${grid} tiles, with ${count} planted tree${count === 1 ? '' : 's'}. Focus time completed: ${fmtDur(focus)}.${catNote}`;
+    return `Pixel art floating island, ${grid} by ${grid} tiles, with ${count} planted tree${count === 1 ? '' : 's'}. Focus time completed: ${fmtDur(focus)}.${catNote}`;
   }
 
   // "Call back" in the grove only appears while Chai is away; clicking it sends Chai home.
@@ -4254,8 +4263,7 @@
       els.groveCallBtn.setAttribute('aria-label', `Call ${name} back \u2014 ${name} walks home and returns to the screen`);
       if (els.groveCanvas) {
         const count = state.trees.length;
-        const level = groveLevelFor(count);
-        els.groveCanvas.setAttribute('aria-label', groveCanvasLabel(level, groveGridSizeForLevel(level), count, getGroveFocusMinutes()));
+        els.groveCanvas.setAttribute('aria-label', groveCanvasLabel(groveGridSizeForLevel(groveLevelFor(count)), count, getGroveFocusMinutes()));
       }
       if (!away && hadFocus && els.groveDialog && els.groveDialog.open) {
         const done = els.groveDialog.querySelector('.grove-done-btn');
@@ -4312,15 +4320,56 @@
     grove.rafId = requestAnimationFrame(frame);
   }
 
+  // Grove dialog view: one combined zoom state hides the cat panel and widens the dialog.
+  function applyGroveView(options = {}) {
+    if (!els.groveCard) return;
+    const zoomed = Boolean(grove.zoomed);
+    els.groveCard.classList.toggle('is-zoomed', zoomed);
+    if (els.petPanel) els.petPanel.hidden = zoomed;
+    if (els.groveBelow) els.groveBelow.hidden = zoomed;
+    if (els.grovePanelBtn) {
+      els.grovePanelBtn.setAttribute('aria-expanded', zoomed ? 'false' : 'true');
+      els.grovePanelBtn.classList.toggle('is-active', zoomed);
+      const label = zoomed ? 'Show the pet panel and restore the view' : 'Minimize the pet panel and zoom the island';
+      els.grovePanelBtn.setAttribute('aria-label', label);
+      els.grovePanelBtn.title = label;
+    }
+    if (els.grovePanelLabel) els.grovePanelLabel.textContent = zoomed ? 'Show pet panel' : 'Minimize pet panel';
+    if (els.grovePanelIcon) els.grovePanelIcon.setAttribute('href', zoomed ? '#i-collapse' : '#i-panel');
+    // Hiding the panel while focus sits inside it must not drop focus on the floor.
+    if (zoomed && options.focusToggle && els.grovePanelBtn) els.grovePanelBtn.focus({ preventScroll: true });
+    if (!zoomed && options.redraw && cat.panelOpen) {
+      cat.previewLast = 0;
+      drawCatPreview(performance.now());
+    }
+  }
+
+  // One shared surface: the Pixel Grove canvas and the cat card live in the same dialog.
   function openGrove(celebrate = false) {
     if (!els.groveDialog) return;
+    if (els.groveDialog.open) return;
+    // The cat card shares the cat's preview clock with the panel flag.
+    cat.panelOpen = true;
+    cat.previewLast = 0;
     updateGroveUI();
     const newest = state.trees.length ? state.trees[state.trees.length - 1] : null;
     const recent = Boolean(newest) && grove.lastPlantedAt > 0 && (performance.now() - grove.lastPlantedAt < 20000);
     grove.celebrateId = (celebrate || recent) && newest ? newest.id : null;
     grove.openAt = performance.now();
-    if (!els.groveDialog.open) els.groveDialog.showModal();
+    applyGroveView();
+    els.groveDialog.showModal();
+    if (els.groveBtn) els.groveBtn.setAttribute('aria-expanded', 'true');
+    updatePetUI();
+    drawCatPreview(performance.now());
     startGroveLoop();
+  }
+
+  function onGroveClosed() {
+    stopGroveLoop();
+    grove.celebrateId = null;
+    cat.panelOpen = false;
+    cat.previewLast = 0;
+    if (els.groveBtn) els.groveBtn.setAttribute('aria-expanded', 'false');
   }
 
   function closeGrove() {
@@ -4352,7 +4401,7 @@
     kitten: 'assets/cat/sounds/kitten.wav',
     chirp: 'assets/cat/sounds/chirp.mp3'
   };
-  const CAT_BOND_TITLES = ['Shy Stranger', 'Curious Kitten', 'Snack Buddy', 'Sunbeam Napper', 'Purr Machine', 'Zoomies Captain', 'Lap Cat', 'House Royalty', 'Grove Guardian', 'Soul Cat'];
+  const CAT_BOND_TITLES = ['Shy Stranger', 'Curious Kitten', 'Snack Buddy', 'Sunbeam Napper', 'Purr Machine', 'Zoomies Captain', 'Lap Cat', 'House Royalty', 'Garden Guardian', 'Soul Cat'];
   const CAT_BOND_XP = [0, 20, 60, 120, 200, 300, 420, 560, 720, 900];
   const CAT_FOCUS_MS = 25 * 60 * 1000;
   const CAT_FOCUS_XP = 15;
@@ -4453,14 +4502,14 @@
     caught: ['Got it! Did you see that?', 'Butterfly: 0. Chai: 1.', 'Tasty air. Worth it.', 'Victory is mine! Purrr.'],
     busy: ['Again in a sec!', 'Let me finish this first.'],
     celebrate: ['You did it! Extra headbutts!', 'Task done? No way, you are amazing!', 'Yay! Now celebrate with snacks.', 'That\u2019s my human!', 'Check! I supervised the whole thing.'],
-    tree: ['A new tree! I helped. Obviously.', 'Tree planted! I shall nap under it.', 'Grove grew! I can smell the leaves from here.'],
+    tree: ['A new tree! I helped. Obviously.', 'Tree planted! I shall nap under it.', 'Garden grew! I can smell the leaves from here.'],
     nap: ['Nap time. Do not disturb.', 'I will just close my eyes for a sec\u2026', 'Zzz\u2026 chasing laser pointers\u2026', 'Do not wake me unless it is tuna.'],
     wake: ['Mrow? I was having a good dream.', 'Five more minutes\u2026 oh, it\u2019s you!', 'Mrrrp! I\u2019m up, I\u2019m up.'],
     zoom: ['ZOOMIES!!', 'Full speed! No brakes!', 'Catch me if you can!'],
     musing: ['I wonder what birds taste like.', 'If I fits, I sits.', 'You have tasks. I have naps.', 'I could knock that off the table.', 'The red dot is out there somewhere.', 'Sunbeam check: pending.', 'I am the reason the internet was invented.', 'Plotting world domination. Later.'],
     groom: ['A little self-care never hurts.', 'Gotta keep the floof clean.', 'Mirror, mirror, who is the cutest?'],
     stay: ['Fine, I will stay right here.', 'Okay, I will guard this spot.'],
-    levelup: ['Bond level up! We are officially besties.', 'My heart grew three sizes today!', 'New level, same cat. More love though.'],
+    levelup: ['Our bond grew! We are officially besties.', 'My heart grew three sizes today!', 'More love, same cat. Even better.'],
     leave: ['Oh\u2026 okay. I will go sit over there.', 'Sad face\u2026 call me back soon, okay?', 'Mrrp\u2026 going away for a little while.', 'Fine. I will be in my sad corner.'],
     back: ['I came back! Did you miss me?', 'Mrrp! I am back, and my sad face is gone.', 'You called! I ran the whole way.'],
     focusDone: ['Focus complete! You did 25 minutes. I am so proud!', 'Ding! Focus nap done. Stretch, sip water, you earned it.', '25 minutes of focus! My purr worked, right?'],
@@ -5207,12 +5256,13 @@
   }
 
   function pulsePetButton(clsName = 'just-petted') {
-    if (!els.petBtn) return;
-    els.petBtn.classList.remove(clsName);
-    void els.petBtn.offsetWidth;
-    els.petBtn.classList.add(clsName);
+    // The top-bar entry is the merged Pixel Grove + Chai button now, so the pulse lands there.
+    if (!els.groveBtn) return;
+    els.groveBtn.classList.remove(clsName);
+    void els.groveBtn.offsetWidth;
+    els.groveBtn.classList.add(clsName);
     clearTimeout(cat.pulseTimer);
-    cat.pulseTimer = setTimeout(() => els.petBtn.classList.remove(clsName), 760);
+    cat.pulseTimer = setTimeout(() => els.groveBtn.classList.remove(clsName), 760);
   }
 
   function updatePetMood() {
@@ -5251,36 +5301,34 @@
   }
 
   function updatePetUI() {
-    if (!els.petBtn) return;
+    if (!els.petPanel) return;
     const info = catBondInfo();
     const name = state.cat.name;
     const away = Boolean(cat.away);
     const focusing = Boolean(cat.focus);
-    els.petBtn.classList.toggle('is-away', away);
-    els.petBtnLevel.textContent = away ? 'Away' : `Lv ${info.level}`;
-    els.petBtn.setAttribute('aria-label', away
-      ? `Open pet panel \u2014 ${name} is away`
-      : `Open pet panel \u2014 ${name}, bond level ${info.level}, ${info.title}`);
-    els.petBtn.setAttribute('aria-expanded', cat.panelOpen ? 'true' : 'false');
+    if (els.groveBtn) {
+      els.groveBtn.classList.toggle('is-away', away);
+      els.groveBtn.setAttribute('aria-expanded', cat.panelOpen ? 'true' : 'false');
+      els.groveBtn.setAttribute('aria-label', groveButtonLabel());
+    }
     if (els.petPanel) els.petPanel.setAttribute('aria-label', `${name} the cat`);
     if (els.catPet) els.catPet.setAttribute('aria-label', `Pet ${name}`);
     if (els.catNameInput && document.activeElement !== els.catNameInput) els.catNameInput.value = name;
-    els.catRank.textContent = `Lv ${info.level} \u00b7 ${info.title}`;
+    // One naming system: the place is always "garden", the resident is always the cat's current name.
+    if (els.groveTitleName) els.groveTitleName.textContent = name;
+    if (els.helpCatNames) els.helpCatNames.forEach((el) => { el.textContent = name; });
+    els.catRank.textContent = info.title;
     els.catXpText.textContent = info.maxed ? `${info.xp} XP \u00b7 Max` : `${info.into} / ${info.span} XP`;
     els.catXpTrack.setAttribute('aria-valuemin', '0');
     els.catXpTrack.setAttribute('aria-valuemax', '100');
     els.catXpTrack.setAttribute('aria-valuenow', String(Math.round(info.pct)));
-    els.catXpTrack.setAttribute('aria-valuetext', info.maxed ? `Max level, ${info.xp} XP` : `Level ${info.level}, ${info.into} of ${info.span} XP toward level ${info.level + 1}`);
+    const nextTitle = CAT_BOND_TITLES[Math.min(info.level, CAT_BOND_TITLES.length - 1)];
+    els.catXpTrack.setAttribute('aria-valuetext', info.maxed ? `Bond complete, ${info.xp} XP` : `${info.into} of ${info.span} XP toward ${nextTitle}`);
     els.catXpFill.style.width = `${info.pct.toFixed(1)}%`;
-    const c = state.cat;
-    els.catStats.textContent = `${c.pets} pet${c.pets === 1 ? '' : 's'} \u00b7 ${c.treats} treat${c.treats === 1 ? '' : 's'} \u00b7 ${c.plays} play${c.plays === 1 ? '' : 's'} \u00b7 ${c.focus} focus`;
-    els.catHint.innerHTML = `Finish a task and <b>${esc(name)}</b> celebrates with you. Finish a timed block of 25 min or more to plant a tree in your grove.`;
-
     // Panel modes: normal actions + toggles, a running focus nap, or the "away" card.
     if (els.catActions) els.catActions.hidden = away;
     if (els.catSession) els.catSession.hidden = away;
     if (els.catToggles) els.catToggles.hidden = away;
-    if (els.catHint) els.catHint.hidden = away;
     if (els.catAwayBox) els.catAwayBox.hidden = !away;
     if (away) {
       if (els.catAwayTitle) els.catAwayTitle.textContent = `${name} is away`;
@@ -5350,7 +5398,7 @@
 
   function catLevelUp(level, now) {
     const info = catBondInfo();
-    speakCat(`Bond Lv ${level}: ${info.title}! ${pickLine(CAT_LINES.levelup)}`, 3600);
+    speakCat(`Bond grew: ${info.title}! ${pickLine(CAT_LINES.levelup)}`, 3600);
     spawnCatHearts(6);
     spawnCatSparks(cat.x, cat.y - 34 * cat.scale, 10, '#ffe27a');
     if (cat.prefs.sound) {
@@ -6578,7 +6626,7 @@
 
   function drawCatPreview(now) {
     const cv = els.catPreview;
-    if (!cv) return;
+    if (!cv || (els.petPanel && els.petPanel.hidden)) return;
     const ctx = cv.getContext('2d');
     if (!ctx) return;
     const dt = cat.previewLast ? Math.min(0.05, Math.max(0.001, (now - cat.previewLast) / 1000)) : 0.016;
@@ -6749,39 +6797,14 @@
     }
   }
 
-  /* ---------- Pet panel open/close, wiring, boot ---------- */
-  function positionPetPanel() {
-    if (!els.petPanel || !els.petBtn) return;
-    const r = els.petBtn.getBoundingClientRect();
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const pw = Math.min(348, vw - 16);
-    const right = clamp(vw - r.right, 8, Math.max(8, vw - pw - 8));
-    els.petPanel.style.right = `${Math.round(right)}px`;
-    els.petPanel.style.top = `${Math.round(Math.max(8, r.bottom + 8))}px`;
-    els.petPanel.style.maxHeight = `${Math.max(200, Math.floor(vh - Math.max(8, r.bottom + 8) - 12))}px`;
+  /* ---------- Chai card open/close (delegates to the shared Pixel Grove dialog) ---------- */
+  function openPetPanel() {
+    if (!els.groveDialog) return;
+    if (!els.groveDialog.open) openGrove(false);
   }
 
-  function openPetPanel(opts = {}) {
-    if (!els.petPanel || cat.panelOpen) return;
-    cat.panelOpen = true;
-    cat.previewLast = 0;
-    positionPetPanel();
-    els.petPanel.hidden = false;
-    if (els.petBtn) els.petBtn.setAttribute('aria-expanded', 'true');
-    updatePetUI();
-    drawCatPreview(performance.now());
-    if (opts.focus !== false && els.catPanelClose) els.catPanelClose.focus({ preventScroll: true });
-  }
-
-  function closePetPanel(opts = {}) {
-    if (!cat.panelOpen || !els.petPanel) return;
-    const hadFocus = els.petPanel.contains(document.activeElement);
-    cat.panelOpen = false;
-    cat.previewLast = 0;
-    els.petPanel.hidden = true;
-    if (els.petBtn) els.petBtn.setAttribute('aria-expanded', 'false');
-    if (opts.restoreFocus !== false && hadFocus && els.petBtn) els.petBtn.focus({ preventScroll: true });
+  function closePetPanel() {
+    closeGrove();
   }
 
   function commitCatName() {
@@ -6916,22 +6939,14 @@
     }
     resizeCatFx();
     clampCatToBounds();
-    if (cat.panelOpen) {
-      positionPetPanel();
-      drawCatPreview(performance.now());
-    }
+    if (cat.panelOpen) drawCatPreview(performance.now());
     if (cat.ready) {
       if (cat.reduced) redrawCatIfStatic(performance.now());
     }
   }
 
   function bindCatEvents() {
-    if (!els.petBtn) return;
-    els.petBtn.addEventListener('click', () => {
-      if (cat.panelOpen) closePetPanel({ restoreFocus: false });
-      else openPetPanel();
-    });
-    if (els.catPanelClose) els.catPanelClose.addEventListener('click', () => closePetPanel());
+    if (!els.petPanel) return;
     if (els.catPetBtn) els.catPetBtn.addEventListener('click', () => { unlockCatAudio(); petCat(); });
     if (els.catTreatBtn) els.catTreatBtn.addEventListener('click', () => { unlockCatAudio(); treatCat(); });
     if (els.catPlayBtn) els.catPlayBtn.addEventListener('click', () => { unlockCatAudio(); playWithCat(); });
@@ -6949,7 +6964,7 @@
       const hadFocus = Boolean(els.petPanel && els.petPanel.contains(document.activeElement));
       if (!catComeBack()) return;
       if (hadFocus && cat.panelOpen) {
-        const target = els.catFocusBtn && !els.catFocusBtn.disabled ? els.catFocusBtn : els.catPanelClose;
+        const target = els.catFocusBtn && !els.catFocusBtn.disabled ? els.catFocusBtn : els.catAwayBtn;
         if (target) target.focus({ preventScroll: true });
       }
     });
@@ -7001,6 +7016,8 @@
           event.preventDefault();
           els.catNameInput.blur();
         } else if (event.key === 'Escape') {
+          // Revert the name without letting Escape close the shared Grove dialog.
+          event.preventDefault();
           event.stopPropagation();
           els.catNameInput.value = state.cat.name;
           els.catNameInput.blur();
@@ -7012,6 +7029,12 @@
         event.preventDefault();
         unlockCatAudio();
         petCat();
+      });
+      // Ambient shortcut: double-clicking the floating cat opens the same Pixel Grove + Chai surface as the top bar.
+      els.catPet.addEventListener('dblclick', (event) => {
+        event.preventDefault();
+        unlockCatAudio();
+        openGrove(false);
       });
       // Hover hold: the cat button (plus its ::before halo) counts as "on the cat".
       els.catPet.addEventListener('pointerenter', (event) => {
@@ -7037,50 +7060,11 @@
       if (event.relatedTarget) return;
       clearCatHover();
     });
-    // First gesture anywhere unlocks Web Audio; outside clicks dismiss the non-modal panel.
-    document.addEventListener('pointerdown', (event) => {
-      unlockCatAudio();
-      if (!cat.panelOpen) return;
-      const t = event.target;
-      if (t && t.closest && (t.closest('#petPanel') || t.closest('#petBtn') || t.closest('#catPet'))) return;
-      closePetPanel({ restoreFocus: false });
-    }, true);
-    document.addEventListener('keydown', (event) => {
-      unlockCatAudio();
-      if (event.ctrlKey || event.metaKey || event.altKey) return;
-      if (!cat.panelOpen) return;
-      if (event.key === 'Escape' && !els.taskDialog.open) {
-        event.preventDefault();
-        closePetPanel();
-        return;
-      }
-      if (event.key === 'Tab' && els.petPanel) {
-        const items = [...els.petPanel.querySelectorAll('button:not([disabled]):not([hidden]), input:not([disabled])')]
-          .filter((el) => el.offsetParent !== null);
-        if (!items.length) return;
-        const first = items[0];
-        const last = items[items.length - 1];
-        const active = document.activeElement;
-        if (!els.petPanel.contains(active)) {
-          event.preventDefault();
-          (event.shiftKey ? last : first).focus();
-        } else if (event.shiftKey && active === first) {
-          event.preventDefault();
-          last.focus();
-        } else if (!event.shiftKey && active === last) {
-          event.preventDefault();
-          first.focus();
-        }
-      }
-    });
+    // First gesture anywhere unlocks Web Audio. The Chai card now lives in a native <dialog>, which
+    // handles Escape, focus trapping and outside-click dismissal on its own.
+    document.addEventListener('pointerdown', () => { unlockCatAudio(); }, true);
+    document.addEventListener('keydown', () => { unlockCatAudio(); }, true);
     window.addEventListener('resize', onCatResize);
-    // On stacked (scrolling) layouts the top bar can scroll away; keep the panel glued to its button.
-    window.addEventListener('scroll', () => {
-      if (!cat.panelOpen) return;
-      const r = els.petBtn.getBoundingClientRect();
-      if (r.bottom < 4) closePetPanel({ restoreFocus: false });
-      else positionPetPanel();
-    }, { passive: true });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) { stopCatLoop(); return; }
       if (cat.pendingFocusParty && !cat.focus) catFocusParty(performance.now());
@@ -7114,7 +7098,6 @@
     cat.nextSoundHintAt = now + catRand(35000, 60000);
     cat.factIdx = Math.floor(Math.random() * CAT_FACT_ORDER.length);
     if (els.catPet) els.catPet.hidden = true;
-    if (els.petPanel) els.petPanel.hidden = true;
     loadCatSounds();
     loadCatSprites();
     bindCatEvents();
@@ -7243,14 +7226,183 @@
   }
 
   /* ------------------------------------------------------------------------
+     Date-wise search board & "How it works" help
+     ------------------------------------------------------------------------ */
+  function taskSearchDate(task) {
+    return task.date || task.dueDate || null;
+  }
+
+  function fmtSearchDate(key) {
+    if (!key) return 'No date';
+    const today = todayKey();
+    const d = dateFromKey(key);
+    const base = `${DAYS_SHORT[d.getDay()]}, ${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`;
+    const year = d.getFullYear() !== new Date().getFullYear() ? ` ${d.getFullYear()}` : '';
+    if (key === today) return `Today \u00b7 ${base}${year}`;
+    if (key === addDaysKey(today, 1)) return `Tomorrow \u00b7 ${base}${year}`;
+    if (key === addDaysKey(today, 2)) return `Day after \u00b7 ${base}${year}`;
+    return `${base}${year}`;
+  }
+
+  function searchRowHTML(task) {
+    const timed = Boolean(task.date) && task.start != null;
+    const when = timed ? fmtTime(task.start) : 'Inbox';
+    const label = `${when}: ${task.title}${task.done ? ' \u2014 done' : ''}`;
+    return `<button class="search-row${task.done ? ' is-done' : ''}" type="button" data-task-id="${esc(task.id)}" aria-label="${esc(label)}">
+      <span class="search-row-time">${esc(when)}</span>
+      <span class="search-row-title">${esc(task.title)}</span>
+      ${task.done ? icon('check') : ''}
+    </button>`;
+  }
+
+  function syncSearchDayButtons() {
+    if (!els.searchDialog) return;
+    const today = todayKey();
+    const offsets = { today: 0, tomorrow: 1, after: 2 };
+    els.searchDialog.querySelectorAll('[data-search-day]').forEach((btn) => {
+      const key = addDaysKey(today, offsets[btn.dataset.searchDay] || 0);
+      btn.setAttribute('aria-pressed', String(els.searchDate.value === key));
+    });
+  }
+
+  function renderSearchResults() {
+    if (!els.searchResults) return;
+    const query = (els.searchInput.value || '').trim().toLowerCase();
+    const dateFilter = els.searchDate.value || '';
+    if (els.searchClear) els.searchClear.hidden = !(query || dateFilter);
+    syncSearchDayButtons();
+
+    const groups = new Map();
+    for (const task of state.tasks) {
+      if (dateFilter && taskSearchDate(task) !== dateFilter) continue;
+      if (query && !task.title.toLowerCase().includes(query)) continue;
+      const key = taskSearchDate(task) || '';
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(task);
+    }
+
+    // Today first, then the upcoming days, then past days (newest first), undated last.
+    const today = todayKey();
+    const dated = [...groups.keys()].filter(Boolean);
+    const order = [];
+    if (groups.has(today)) order.push(today);
+    dated.filter((k) => k > today).sort().forEach((k) => order.push(k));
+    dated.filter((k) => k < today).sort().reverse().forEach((k) => order.push(k));
+    if (groups.has('')) order.push('');
+
+    let html = '';
+    let total = 0;
+    for (const key of order) {
+      const list = groups.get(key).slice().sort((a, b) => {
+        const aTimed = Boolean(a.date) && a.start != null;
+        const bTimed = Boolean(b.date) && b.start != null;
+        if (aTimed && bTimed) return a.start - b.start || Number(a.done) - Number(b.done) || a.order - b.order;
+        if (aTimed !== bTimed) return aTimed ? -1 : 1;
+        return Number(a.done) - Number(b.done) || a.order - b.order || a.createdAt - b.createdAt;
+      });
+      total += list.length;
+      html += `<section class="search-group">
+        <div class="search-group-head"><span>${esc(fmtSearchDate(key || null))}</span><b>${list.length}</b></div>
+        ${list.map(searchRowHTML).join('')}
+      </section>`;
+    }
+
+    if (!html) {
+      const emptyText = dateFilter
+        ? (query ? `No tasks on ${fmtSearchDate(dateFilter)} match \u201c${query}\u201d.` : `Nothing is planned for ${fmtSearchDate(dateFilter)}.`)
+        : 'Try a different word, or pick another day.';
+      html = `<div class="empty search-empty">
+        <span class="empty-icon">${icon('search')}</span>
+        <p class="empty-title">No matching tasks.</p>
+        <p class="empty-text">${esc(emptyText)}</p>
+      </div>`;
+    }
+    els.searchResults.innerHTML = html;
+    els.searchResults.scrollTop = 0;
+    if (els.searchStatus) els.searchStatus.textContent = `${total} task${total === 1 ? '' : 's'} found.`;
+  }
+
+  function openSearchDialog() {
+    if (!els.searchDialog || els.searchDialog.open) return;
+    setMenuOpen(false);
+    els.searchInput.value = '';
+    els.searchDate.value = '';
+    renderSearchResults();
+    els.searchDialog.showModal();
+    requestAnimationFrame(() => els.searchInput.focus());
+  }
+
+  function closeSearchDialog() {
+    if (els.searchDialog && els.searchDialog.open) els.searchDialog.close();
+  }
+
+  function openHelp(options = {}) {
+    if (!els.helpDialog || els.helpDialog.open) return;
+    setMenuOpen(false);
+    els.helpDialog.showModal();
+    const card = els.helpDialog.querySelector('.help-card');
+    const target = options.focusId ? els.helpDialog.querySelector(`#${options.focusId}`) : null;
+    requestAnimationFrame(() => {
+      if (card) card.focus({ preventScroll: true });
+      // Small screens scroll the dialog to centre an over-tall card; start at the title instead.
+      if (!target) els.helpDialog.scrollTop = 0;
+      else if (target.scrollIntoView) target.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  function closeHelp() {
+    if (els.helpDialog && els.helpDialog.open) els.helpDialog.close();
+  }
+
+  /* ------------------------------------------------------------------------
      Wiring
      ------------------------------------------------------------------------ */
   function bindEvents() {
     // Header — the top-bar Add task button is the single explicit way to add a task.
     els.quickAddBtn.addEventListener('click', () => openTaskModal({ mode: 'create' }));
     els.groveBtn.addEventListener('click', () => openGrove(false));
+    if (els.searchBtn) els.searchBtn.addEventListener('click', openSearchDialog);
+    if (els.helpBtn) els.helpBtn.addEventListener('click', () => openHelp());
+    if (els.groveHelpBtn) els.groveHelpBtn.addEventListener('click', () => openHelp({ focusId: 'help-garden' }));
+    if (els.searchDialog) {
+      els.searchDialog.addEventListener('click', (event) => { if (event.target === els.searchDialog) closeSearchDialog(); });
+      els.searchDialog.querySelectorAll('[data-search-close]').forEach((btn) => btn.addEventListener('click', closeSearchDialog));
+      els.searchInput.addEventListener('input', renderSearchResults);
+      els.searchDate.addEventListener('input', renderSearchResults);
+      els.searchDate.addEventListener('change', renderSearchResults);
+      els.searchClear.addEventListener('click', () => {
+        els.searchInput.value = '';
+        els.searchDate.value = '';
+        renderSearchResults();
+        els.searchInput.focus();
+      });
+      els.searchDialog.querySelectorAll('[data-search-day]').forEach((btn) => btn.addEventListener('click', () => {
+        const offsets = { today: 0, tomorrow: 1, after: 2 };
+        const key = addDaysKey(todayKey(), offsets[btn.dataset.searchDay] || 0);
+        els.searchDate.value = els.searchDate.value === key ? '' : key;
+        renderSearchResults();
+      }));
+      els.searchResults.addEventListener('click', (event) => {
+        const row = event.target.closest('[data-task-id]');
+        if (!row) return;
+        closeSearchDialog();
+        openTaskModal({ mode: 'edit', taskId: row.dataset.taskId });
+      });
+    }
+    if (els.helpDialog) {
+      els.helpDialog.addEventListener('click', (event) => { if (event.target === els.helpDialog) closeHelp(); });
+      els.helpDialog.querySelectorAll('[data-help-close]').forEach((btn) => btn.addEventListener('click', closeHelp));
+      // Opened from the grove's "?" button: closing the guide returns focus to that button.
+      els.helpDialog.addEventListener('close', () => {
+        if (els.groveDialog && els.groveDialog.open && els.groveHelpBtn) els.groveHelpBtn.focus({ preventScroll: true });
+      });
+    }
+    if (els.grovePanelBtn) els.grovePanelBtn.addEventListener('click', () => {
+      grove.zoomed = !grove.zoomed;
+      applyGroveView({ focusToggle: grove.zoomed, redraw: !grove.zoomed });
+    });
     els.groveDialog.addEventListener('click', (event) => { if (event.target === els.groveDialog) closeGrove(); });
-    els.groveDialog.addEventListener('close', () => { stopGroveLoop(); grove.celebrateId = null; });
+    els.groveDialog.addEventListener('close', onGroveClosed);
     els.groveDialog.querySelectorAll('[data-grove-close]').forEach((btn) => btn.addEventListener('click', closeGrove));
     if (els.groveCallBtn) els.groveCallBtn.addEventListener('click', () => {
       unlockCatAudio();
@@ -7436,7 +7588,7 @@
       }
     });
 
-    // Q opens quick add outside of fields and dialogs.
+    // Q opens quick add, / opens search, ? opens this guide — outside of fields and dialogs.
     document.addEventListener('keydown', (event) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
       const target = event.target;
@@ -7444,10 +7596,22 @@
         target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' ||
         target.tagName === 'SELECT' || target.isContentEditable
       );
-      if (typing || els.taskDialog.open) return;
+      const dialogOpen = Boolean(
+        els.taskDialog.open ||
+        (els.groveDialog && els.groveDialog.open) ||
+        (els.searchDialog && els.searchDialog.open) ||
+        (els.helpDialog && els.helpDialog.open)
+      );
+      if (typing || dialogOpen) return;
       if (event.key === 'q' || event.key === 'Q') {
         event.preventDefault();
         openTaskModal({ mode: 'create' });
+      } else if (event.key === '/') {
+        event.preventDefault();
+        openSearchDialog();
+      } else if (event.key === '?') {
+        event.preventDefault();
+        openHelp();
       }
     });
 

@@ -1,0 +1,274 @@
+/* ==========================================================================
+   TDTB — shared design tokens
+   --------------------------------------------------------------------------
+   TDTB borrows its editorial design language from the personal website
+   (ankitdeshmukh.com, Hugo + PaperMod). The neutral core values below are
+   copied from the website's theme-vars.css so the two sites read as siblings;
+   TDTB keeps its own semantic names, category colours and two themes.
+
+   Source of truth: this file. styles.css only reads these variables.
+   The published copy under A-Byte-Size-Lab/static/projects/tdtb/ is a plain
+   file copy at release time — there is no runtime link between the two sites.
+
+   Mapping to the website (PaperMod) tokens
+   ----------------------------------------
+     --bg            = --theme        page background
+     --surface       = --entry        cards, panels, dialogs
+     --surface-2     = --code-bg      secondary surface (wells, hovers)
+     --well          = --code-bg / --theme (nested trays inside a card)
+     --border        = --border       hairline 1px border
+     --border-strong = --tertiary     input borders, emphasised dividers
+     --ink           = --primary      headings, primary text
+     --ink-2         = --content      body text
+     --ink-3         = --secondary    muted text
+     --ink-5         = --tertiary     faint icons / disabled
+     --radius-sm     = --radius       8px  — buttons, inputs, tiles, events
+     --radius        = homepage cards 12px — panels, cards, dialogs
+     --topbar-h      = --header-height
+     --page-pad / --workspace-gap = --content-gap
+
+   TDTB-only layers
+   ----------------
+   - Accent: Botanical green (#2f6630) in the light theme, parent silver
+     (#dadadb) in the dark theme. Solid fills only — no gradients.
+   - Lane colours (--lane-*) and the NOW line (--now) keep their TDTB values.
+   - The website's amber (--se-accent #b45309 / #fbbf24) is reserved as a
+     "notice" accent only (--notice / --notice-tint); it is not used for
+     primary controls.
+   - Elevation is flat: 1px borders at rest, soft shadows only for hover,
+     floating layers (menus, bubbles, toasts) and dialogs.
+   - Pixel art (Grove + Chai) keeps its own canvas palette; Silkscreen is
+     confined to Grove/Chai labels and badges.
+
+   Themes
+   ------
+   :root is the light "Botanical" theme (data-theme="light" on <html>).
+   :root:not([data-theme="light"]) is the dark "Monochrome" theme, the default
+   (matches the website's defaultTheme: dark). The choice lives in
+   localStorage under tdtb.theme.v1.
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* ---- Shared neutral core — exact PaperMod light values ---- */
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f5f5f5;
+  --well: #f5f5f5;
+  --border: #eeeeee;
+  --border-strong: #d6d6d6;
+  --ink: #1e1e1e;
+  --ink-2: #1f1f1f;
+  --ink-3: #6c6c6c;
+  --ink-4: #8f8f8f;
+  --ink-5: #d6d6d6;
+  --ink-hover: #000000;
+
+  /* ---- Accent — Botanical green (light theme) ---- */
+  --accent: #2f6630;
+  --accent-hover: #244f25;
+  --accent-ink: #ffffff;
+  --accent-tint: rgba(47, 102, 48, .08);
+  --accent-glow-rgb: 47, 102, 48;
+
+  /* ---- NOW line: the one warm functional colour (unchanged) ---- */
+  --now: #ff5a2e;
+  --now-deep: #c9381a;
+  --now-ink: #2a1208;
+
+  /* ---- Lanes: three botanical greens + slate Inbox (unchanged) ---- */
+  --lane-today: #8daa3d;
+  --lane-today-deep: #5b7422;
+  --lane-tomorrow: #4e8c4a;
+  --lane-tomorrow-deep: #2f6630;
+  --lane-after: #2e6a52;
+  --lane-after-deep: #1b4a38;
+  --lane-inbox: #5f5f66;
+  --lane-inbox-deep: #3a3a41;
+
+  /* ---- Small pixel-art chips inside Grove / Chai (unchanged) ---- */
+  --pastel-mint: #d5e8c5;
+  --pastel-lime: #e9f2d4;
+  --pastel-sage: #c2dcb4;
+  --chip-icon-ink: #2f5a22;
+
+  /* ---- Status ---- */
+  --danger: #3a5a1d;
+  --danger-strong: #284010;
+  --notice: #b45309;          /* website amber, notices only */
+  --notice-tint: rgba(180, 83, 9, .08);
+
+  /* ---- Elevation — flat at rest, soft when floating ---- */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .05);
+  --shadow-hover: 0 8px 20px rgba(0, 0, 0, .12);
+  --shadow-float: 0 4px 14px rgba(0, 0, 0, .08);
+  --shadow-dialog: 0 6px 24px rgba(0, 0, 0, .18);
+  --shadow-drag: 0 6px 24px rgba(0, 0, 0, .18);
+
+  /* ---- Corners: 8 / 12 / pill ---- */
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-pill: 999px;
+
+  /* ---- Spacing (4px base) ---- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 40px;
+
+  /* ---- Layout measures ---- */
+  --topbar-h: 60px;
+  --page-pad: 20px;
+  --workspace-gap: 20px;
+  --axis-w: 56px;
+  --lanes-head-h: 64px;
+
+  /* ---- Surfaces & helper colours ---- */
+  --off-hours-bg: #fafafa;
+  --work-band-bg: rgba(0, 0, 0, .015);
+  --backdrop: rgba(0, 0, 0, .40);
+  --drawer-backdrop: rgba(0, 0, 0, .36);
+  --veil-bg: rgba(255, 255, 255, .94);
+  --sel-bg: rgba(47, 102, 48, .18);
+  --sel-ink: #1e1e1e;
+  --scroll-thumb: rgba(0, 0, 0, .18);
+  --scroll-thumb-hover: rgba(0, 0, 0, .32);
+  --hair: rgba(0, 0, 0, .07);
+  --hair-faint: rgba(0, 0, 0, .035);
+  --stripe: rgba(0, 0, 0, .022);
+  --rule: rgba(0, 0, 0, .16);
+  --dash: rgba(0, 0, 0, .18);
+  --tip-bg: #1e1e1e;
+  --tip-ink: #ffffff;
+  --pips: rgba(30, 30, 30, .12);
+  --pips-in: rgba(30, 30, 30, .18);
+
+  /* ---- Event / tree tint palette (legacy tree keys, canvas pixel art) ---- */
+  --ev-rose: #d96b8a;
+  --ev-sage: #35a08a;
+  --ev-slate: #5b97d8;
+  --ev-ochre: #dba94a;
+  --ev-iris: #8a7fe8;
+  --primary-kbd-bg: rgba(255, 255, 255, .18);
+  --tile-ink: #ffffff;
+
+  /* ---- Brand mark (2x2 pixel tile) ---- */
+  --brand-bg: #2f6630;
+  --brand-chip-1: #e9f2d4;
+  --brand-chip-2: #d5e8c5;
+  --brand-chip-3: #ffffff;
+  --brand-chip-4: #8daa3d;
+
+  /* ---- Type: bundled offline, cast in the website's roles ---- */
+  --font-display: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --font-mono: "IBM Plex Mono", "Cascadia Mono", Consolas, monospace;
+  --font-pixel: "Silkscreen", "IBM Plex Mono", "Cascadia Mono", monospace;
+
+  /* ---- Motion ---- */
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  --ease-snap: cubic-bezier(.2, .9, .25, 1);
+}
+
+/* Dark "Monochrome" theme — the default.
+   Applies whenever <html> is not explicitly set to data-theme="light". */
+:root:not([data-theme="light"]) {
+  color-scheme: dark;
+
+  /* ---- Shared neutral core — exact PaperMod dark values ---- */
+  --bg: #1d1e20;
+  --surface: #2e2e33;
+  --surface-2: #37383e;
+  --well: #1d1e20;
+  --border: #333333;
+  --border-strong: #414244;
+  --ink: #dadadb;
+  --ink-2: #c4c4c5;
+  --ink-3: #9b9c9d;
+  --ink-4: #7d7e80;
+  --ink-5: #414244;
+  --ink-hover: #ffffff;
+
+  /* ---- Accent — parent silver, solid ---- */
+  --accent: #dadadb;
+  --accent-hover: #ffffff;
+  --accent-ink: #1d1e20;
+  --accent-tint: rgba(218, 218, 219, .10);
+  --accent-glow-rgb: 218, 218, 219;
+
+  /* ---- NOW line ---- */
+  --now: #ff6a3d;
+  --now-deep: #c9381a;
+  --now-ink: #1d1208;
+
+  /* ---- Lanes: lifted greens and slate for dark surfaces (unchanged) ---- */
+  --lane-today: #a9c852;
+  --lane-today-deep: #7e9a2e;
+  --lane-tomorrow: #64b263;
+  --lane-tomorrow-deep: #3c8a44;
+  --lane-after: #43a181;
+  --lane-after-deep: #2b7a60;
+  --lane-inbox: #8b8c99;
+  --lane-inbox-deep: #5f6070;
+
+  /* ---- Deep moss chips (unchanged) ---- */
+  --pastel-mint: #2e4a39;
+  --pastel-lime: #3a482c;
+  --pastel-sage: #2b433d;
+  --chip-icon-ink: #cfe3b4;
+
+  /* ---- Status ---- */
+  --danger: #a8c56a;
+  --danger-strong: #c6e08a;
+  --notice: #fbbf24;
+  --notice-tint: rgba(251, 191, 36, .10);
+
+  /* ---- Elevation ---- */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .25);
+  --shadow-hover: 0 8px 20px rgba(0, 0, 0, .40);
+  --shadow-float: 0 4px 14px rgba(0, 0, 0, .35);
+  --shadow-dialog: 0 6px 24px rgba(0, 0, 0, .50);
+  --shadow-drag: 0 8px 24px rgba(0, 0, 0, .55);
+
+  /* ---- Surfaces & helper colours ---- */
+  --off-hours-bg: #27282c;
+  --work-band-bg: rgba(255, 255, 255, .03);
+  --backdrop: rgba(0, 0, 0, .58);
+  --drawer-backdrop: rgba(0, 0, 0, .55);
+  --veil-bg: rgba(29, 31, 35, .94);
+  --sel-bg: rgba(218, 218, 219, .22);
+  --sel-ink: #ffffff;
+  --scroll-thumb: rgba(255, 255, 255, .16);
+  --scroll-thumb-hover: rgba(255, 255, 255, .28);
+  --hair: rgba(255, 255, 255, .075);
+  --hair-faint: rgba(255, 255, 255, .04);
+  --stripe: rgba(255, 255, 255, .022);
+  --rule: rgba(255, 255, 255, .14);
+  --dash: rgba(255, 255, 255, .18);
+  --tip-bg: #f5f5f5;
+  --tip-ink: #1d1e20;
+
+  /* ---- Event / tree tint palette (legacy tree keys, canvas pixel art) ---- */
+  --ev-rose: #a84262;
+  --ev-sage: #1c6f5e;
+  --ev-slate: #2c5f9e;
+  --ev-ochre: #7d5712;
+  --ev-iris: #4a3fb5;
+  --pips: rgba(255, 255, 255, .14);
+  --pips-in: rgba(0, 0, 0, .35);
+  --primary-kbd-bg: rgba(0, 0, 0, .14);
+  --tile-ink: #1d1e20;
+
+  /* ---- Brand mark: silver tile, monochrome chips ---- */
+  --brand-bg: #dadadb;
+  --brand-chip-1: #1d1e20;
+  --brand-chip-2: #414244;
+  --brand-chip-3: #6c6c6c;
+  --brand-chip-4: #ffffff;
+}
