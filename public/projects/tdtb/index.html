@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1d1e20">
+  <meta name="description" content="TDTB — a local-first to-do list and three-track timeboard for planning today, tomorrow, and the time-blocked things that have no date.">
+  <meta name="color-scheme" content="dark light">
+  <title>TDTB — To do, time blocked</title>
+  <script>
+    /* Apply the saved theme before first paint. Monochrome (dark) is the default. */
+    try {
+      document.documentElement.dataset.theme = localStorage.getItem('tdtb.theme.v1') === 'light' ? 'light' : 'dark';
+    } catch (err) { /* keep the default Monochrome theme */ }
+  </script>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="preload" href="assets/fonts/plus-jakarta-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/ibm-plex-mono-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/instrument-serif-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <!-- Icon sprite -->
+  <svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6.2 1.5 1.5L7.7 4.4"/><path d="m3 12.2 1.5 1.5 3.2-3.3"/><path d="m3 18.2 1.5 1.5 3.2-3.3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11Z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+    <symbol id="i-sunrise" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v8m0 0 3-3m-3 3L9 7"/><path d="M4.93 10.93l1.41 1.41M19.07 10.93l-1.41 1.41M2 18h2M20 18h2M16 18a4 4 0 0 0-8 0M2 22h20"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/><path d="M9.5 15.5h5.5M12.8 13.2l2.3 2.3-2.3 2.3"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.4 9.3a2.8 2.8 0 0 1 5.4 1.1c0 1.9-2.8 2.1-2.8 4"/><circle cx="12" cy="17.1" r=".9" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 6-6 6 6 6"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9.5 6 6 6-6 6"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 0 1-8 0V4Z"/><path d="M8 6H5a3 3 0 0 0 3 5M16 6h3a3 3 0 0 1-3 5"/><path d="M12 13v4m-3 4h6m-4 0v-4h2v4"/></symbol>
+    <symbol id="i-now" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="6.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 19h16"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m0 0 4 4m-4-4-4 4M4 21h16"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17.5a5 5 0 0 1-.6-9.96A6.5 6.5 0 0 1 19 9a4.5 4.5 0 0 1 .2 8.98"/><path d="M12 11.5v8m0 0 3-3m-3 3-3-3"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24" fill="currentColor"><path d="M12 20.6s-7.1-4.3-9.3-8.6C.9 8.4 2.9 5 6.4 5c2 0 3.9 1.1 5.6 3.1C13.7 6.1 15.6 5 17.6 5c3.5 0 5.5 3.4 3.7 7-2.2 4.3-9.3 8.6-9.3 8.6Z"/></symbol>
+    <symbol id="i-fish" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12c2.4-4 6.2-6 10-5 2.4.6 4.3 2.4 5.5 5-1.2 2.6-3.1 4.4-5.5 5-3.8 1-7.6-1-10-5Z"/><path d="M18 12 22 8v8l-4-4Z"/><circle cx="7.4" cy="11" r=".9" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-butterfly" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v11"/><path d="M12 9C10 5 4 4 3 8c-.8 3.2 3 5 9 3Z"/><path d="M12 9c2-4 8-5 9-1 .8 3.2-3 5-9 3Z"/><path d="M12 14c-2 0-6 1-6 3.5S10 19 12 15Z"/><path d="M12 14c2 0 6 1 6 3.5S14 19 12 15Z"/><path d="m10 5.6-1.6-1.5M14 5.6l1.6-1.5"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3L11 6v12l-4-3.5H4Z"/><path d="M15 9.2a4 4 0 0 1 0 5.6"/><path d="M17.6 6.6a8 8 0 0 1 0 10.8"/></symbol>
+    <symbol id="i-purr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12h2.2l1.8-4.5 2.6 9 2.3-7 1.9 5 1.7-2.5h6.5"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3L11 6v12l-4-3.5H4Z"/><path d="m15.5 9.5 5 5m0-5-5 5"/></symbol>
+    <symbol id="i-roam" viewBox="0 0 24 24" fill="currentColor"><ellipse cx="6.8" cy="9.2" rx="2" ry="2.7"/><ellipse cx="12" cy="6.4" rx="2.1" ry="2.9"/><ellipse cx="17.2" cy="9.2" rx="2" ry="2.7"/><path d="M12 11.4c-3.3 0-5.7 2.5-5.7 4.9 0 1.6 1.3 2.6 3 2.3 1-.2 1.8-.6 2.7-.6s1.7.4 2.7.6c1.7.3 3-.7 3-2.3 0-2.4-2.4-4.9-5.7-4.9Z"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.4 14.2A8.6 8.6 0 0 1 9.8 3.6a8.6 8.6 0 1 0 10.6 10.6Z"/><path d="M17.2 4v3M15.7 5.5h3"/></symbol>
+    <symbol id="i-leave" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="m15 8 4 4-4 4M19 12H9"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M15 5v14"/><path d="m11.5 9.5-2.5 2.5 2.5 2.5"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></symbol>
+    <symbol id="i-collapse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/></symbol>
+    <symbol id="i-sad" viewBox="0 0 12 12" shape-rendering="crispEdges">
+      <rect x="3" y="0" width="6" height="1" fill="#1c2322"/><rect x="2" y="1" width="1" height="1" fill="#1c2322"/><rect x="3" y="1" width="6" height="1" fill="#f2d15c"/><rect x="9" y="1" width="1" height="1" fill="#1c2322"/><rect x="1" y="2" width="1" height="1" fill="#1c2322"/><rect x="2" y="2" width="1" height="1" fill="#f2d15c"/><rect x="3" y="2" width="1" height="1" fill="#ffe9a0"/><rect x="4" y="2" width="6" height="1" fill="#f2d15c"/><rect x="10" y="2" width="1" height="1" fill="#1c2322"/><rect x="0" y="3" width="1" height="1" fill="#1c2322"/><rect x="1" y="3" width="10" height="1" fill="#f2d15c"/><rect x="11" y="3" width="1" height="1" fill="#1c2322"/><rect x="0" y="4" width="1" height="1" fill="#1c2322"/><rect x="1" y="4" width="1" height="1" fill="#f2d15c"/><rect x="2" y="4" width="2" height="1" fill="#1c2322"/><rect x="4" y="4" width="4" height="1" fill="#f2d15c"/><rect x="8" y="4" width="2" height="1" fill="#1c2322"/><rect x="10" y="4" width="1" height="1" fill="#f2d15c"/><rect x="11" y="4" width="1" height="1" fill="#1c2322"/><rect x="0" y="5" width="1" height="1" fill="#1c2322"/><rect x="1" y="5" width="1" height="1" fill="#f2d15c"/><rect x="2" y="5" width="2" height="1" fill="#1c2322"/><rect x="4" y="5" width="4" height="1" fill="#f2d15c"/><rect x="8" y="5" width="2" height="1" fill="#1c2322"/><rect x="10" y="5" width="1" height="1" fill="#f2d15c"/><rect x="11" y="5" width="1" height="1" fill="#1c2322"/><rect x="0" y="6" width="1" height="1" fill="#1c2322"/><rect x="1" y="6" width="9" height="1" fill="#f2d15c"/><rect x="10" y="6" width="1" height="1" fill="#7fbcf5"/><rect x="11" y="6" width="1" height="1" fill="#1c2322"/><rect x="0" y="7" width="1" height="1" fill="#1c2322"/><rect x="1" y="7" width="3" height="1" fill="#f2d15c"/><rect x="4" y="7" width="4" height="1" fill="#1c2322"/><rect x="8" y="7" width="2" height="1" fill="#f2d15c"/><rect x="10" y="7" width="1" height="1" fill="#7fbcf5"/><rect x="11" y="7" width="1" height="1" fill="#1c2322"/><rect x="0" y="8" width="1" height="1" fill="#1c2322"/><rect x="1" y="8" width="2" height="1" fill="#f2d15c"/><rect x="3" y="8" width="1" height="1" fill="#1c2322"/><rect x="4" y="8" width="4" height="1" fill="#f2d15c"/><rect x="8" y="8" width="1" height="1" fill="#1c2322"/><rect x="9" y="8" width="1" height="1" fill="#f2d15c"/><rect x="10" y="8" width="1" height="1" fill="#7fbcf5"/><rect x="11" y="8" width="1" height="1" fill="#1c2322"/><rect x="0" y="9" width="1" height="1" fill="#1c2322"/><rect x="1" y="9" width="10" height="1" fill="#f2d15c"/><rect x="11" y="9" width="1" height="1" fill="#1c2322"/><rect x="1" y="10" width="1" height="1" fill="#1c2322"/><rect x="2" y="10" width="8" height="1" fill="#f2d15c"/><rect x="10" y="10" width="1" height="1" fill="#1c2322"/><rect x="2" y="11" width="8" height="1" fill="#1c2322"/>
+    </symbol>
+  </svg>
+
+  <div class="app" id="app">
+    <div class="tasks-backdrop" id="tasksBackdrop" aria-hidden="true"></div>
+    <header class="topbar">
+      <div class="brand" aria-label="TDTB — to do, time blocked">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span class="brand-name">TDTB</span>
+        <span class="brand-rule" aria-hidden="true"></span>
+        <span class="brand-tag">to do, <em>time blocked.</em></span>
+      </div>
+
+      <div class="topbar-right">
+        <span class="live-clock" aria-label="Local time"><i aria-hidden="true"></i><b id="liveClock">--:--</b></span>
+        <button class="ctl-btn" id="nowBtn" type="button" aria-label="Jump to the current time">
+          <svg class="icon" aria-hidden="true"><use href="#i-now"></use></svg><span>Now</span>
+        </button>
+        <button class="ctl-btn ctl-format" id="formatToggle" type="button" aria-label="Switch to 12-hour time">24H</button>
+        <button class="ctl-btn theme-toggle" id="themeToggle" type="button" aria-label="Switch to light theme" title="Switch to light theme">
+          <svg class="icon theme-icon-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
+          <svg class="icon theme-icon-moon" aria-hidden="true"><use href="#i-moon"></use></svg>
+        </button>
+        <button class="icon-btn topbar-icon" id="searchBtn" type="button" aria-label="Search tasks by name or date — shortcut /" title="Search tasks (/)">
+          <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+        </button>
+        <button class="icon-btn topbar-icon" id="helpBtn" type="button" aria-label="How TDTB works — shortcut ?" title="How TDTB works (?)">
+          <svg class="icon" aria-hidden="true"><use href="#i-help"></use></svg>
+        </button>
+        <button class="grove-btn" id="groveBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="groveDialog" aria-label="Open Garden" title="Open Garden">
+          <svg class="grove-pixel" viewBox="0 0 16 16" width="18" height="18" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="7" y="11" width="2" height="4" fill="#4f641c"/><rect x="6" y="14" width="4" height="1" fill="#233324"/>
+            <rect x="5" y="2" width="6" height="2" fill="#8daa3d"/><rect x="3" y="4" width="10" height="4" fill="#627a24"/><rect x="4" y="8" width="8" height="2" fill="#4e8c4a"/>
+            <rect x="4" y="4" width="3" height="2" fill="#d5e8c5"/><rect x="10" y="6" width="3" height="2" fill="#233324"/><rect x="8" y="5" width="2" height="2" fill="#e9f2d4"/><rect x="5" y="8" width="2" height="2" fill="#2f6630"/>
+          </svg>
+          <svg class="grove-sad-icon" viewBox="0 0 12 12" width="17" height="17" shape-rendering="crispEdges" aria-hidden="true"><use href="#i-sad"></use></svg>
+          <span class="grove-btn-label"><span class="grove-btn-name">Garden</span></span>
+          <span class="grove-count-wrap" title="Trees planted"><i class="grove-count-dot" aria-hidden="true"></i><b class="grove-count" id="groveBtnCount">0</b></span>
+        </button>
+        <button class="btn btn-primary" id="quickAddBtn" type="button" aria-label="Add a task — shortcut Q">
+          <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>
+          <span>Add task</span>
+        </button>
+        <div class="menu-wrap">
+          <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="More options" aria-haspopup="menu" aria-expanded="false" aria-controls="menuPanel">
+            <svg class="icon" aria-hidden="true"><use href="#i-more"></use></svg>
+          </button>
+          <div class="menu" id="menuPanel" role="menu" aria-label="More options" hidden>
+            <button class="menu-item" type="button" role="menuitem" data-menu="sync" id="syncItem">
+              <svg class="icon" aria-hidden="true"><use href="#i-cloud"></use></svg><span id="syncLabel">Sync with OneDrive…</span><small id="syncSmall">.json</small>
+            </button>
+            <button class="menu-item" type="button" role="menuitem" data-menu="unsync" id="unsyncItem" hidden>
+              <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg><span>Disconnect sync file</span>
+            </button>
+            <div class="menu-sep" role="separator"></div>
+            <button class="menu-item" type="button" role="menuitem" data-menu="export">
+              <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg><span>Export backup</span><small>.json</small>
+            </button>
+            <button class="menu-item" type="button" role="menuitem" data-menu="import">
+              <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg><span>Import backup</span>
+            </button>
+            <div class="menu-sep" role="separator"></div>
+            <button class="menu-item" type="button" role="menuitem" data-menu="install" id="installItem" hidden>
+              <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg><span>Install as app</span>
+            </button>
+            <div class="menu-note" id="menuNote">Saved on this device only.</div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- LEFT: everything to do -->
+      <aside class="panel tasks-panel" id="tasksPanel" aria-label="To-do list">
+        <button class="icon-btn tasks-close" id="tasksClose" type="button" aria-label="Close to-do list">
+          <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+        </button>
+        <div class="tasks-head">
+          <h1><span class="lane-mark" aria-hidden="true"></span>Things to do</h1>
+        </div>
+
+        <div class="tasks-scroll" id="tasksScroll"></div>
+
+        <div class="panel-drop-veil" aria-hidden="true">
+          <svg class="icon" aria-hidden="true"><use href="#i-inbox"></use></svg>
+          <span>Drop to move to Inbox</span>
+        </div>
+      </aside>
+
+      <!-- RIGHT: three equal time-blocking tracks -->
+      <section class="panel board-panel" id="boardPanel" aria-label="Timeboard" data-lane-view="today">
+        <h1 class="board-title sr-only" id="boardHeading">Timeboard</h1>
+        <div class="mobile-bar" id="mobileBar">
+          <button class="icon-btn tasks-toggle" id="tasksToggle" type="button" aria-label="Open to-do list" aria-expanded="false" aria-controls="tasksPanel">
+            <svg class="icon" aria-hidden="true"><use href="#i-list"></use></svg>
+            <span class="tasks-toggle-count" id="tasksToggleCount" aria-hidden="true">0</span>
+          </button>
+          <div class="segmented lane-switch" id="laneSwitch" role="group" aria-label="Show a day on the timeboard">
+            <button type="button" data-lane-tab="today" aria-pressed="true">Today</button>
+            <button type="button" data-lane-tab="tomorrow" aria-pressed="false">Tomorrow</button>
+            <button type="button" data-lane-tab="after" aria-pressed="false">Day after</button>
+          </div>
+        </div>
+        <div class="lanes-head">
+          <div class="head-corner" aria-hidden="true"></div>
+          <div class="lane-head lane-head-today">
+            <div class="lane-head-main">
+              <div class="lane-title-row"><span class="lane-mark" aria-hidden="true"></span><h2>Daily</h2></div>
+              <p class="lane-sub" id="subToday">Today</p>
+            </div>
+          </div>
+          <div class="lane-head lane-head-tomorrow">
+            <div class="lane-head-main">
+              <div class="lane-title-row"><span class="lane-mark" aria-hidden="true"></span><h2>Tomorrow</h2></div>
+              <p class="lane-sub" id="subTomorrow">Tomorrow</p>
+            </div>
+          </div>
+          <div class="lane-head lane-head-after">
+            <div class="lane-head-main">
+              <div class="lane-title-row"><span class="lane-mark" aria-hidden="true"></span><h2 title="Day after tomorrow"><span class="lane-long">Day after tomorrow</span><span class="lane-short">Day after</span></h2></div>
+              <p class="lane-sub" id="subAfter">Wed, 30 Dec</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="lanes-body">
+          <div class="time-viewport" id="timeViewport">
+            <div class="timed-area" id="timedArea">
+              <div class="timed-bg" id="timedBg" aria-hidden="true"></div>
+              <div class="time-axis" id="timeAxis" aria-hidden="true"></div>
+              <div class="lane lane-today" data-lane="today" aria-label="Daily timeline">
+                <div class="lane-events" id="eventsToday"></div>
+                <div class="now-line" id="nowLine" aria-hidden="true" hidden>
+                  <span class="now-dot"></span>
+                  <span class="now-tag">Now</span>
+                </div>
+              </div>
+              <div class="lane lane-tomorrow" data-lane="tomorrow" aria-label="Tomorrow timeline">
+                <div class="lane-events" id="eventsTomorrow"></div>
+              </div>
+              <div class="lane lane-after" data-lane="after" aria-label="Day after tomorrow timeline">
+                <div class="lane-events" id="eventsAfter"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Shared drag readout -->
+  <div class="drag-tip" id="dragTip" hidden aria-hidden="true"><i></i><span id="dragTipText"></span></div>
+
+  <!-- Toasts -->
+  <div class="toast-region" id="toastRegion" role="status" aria-live="polite"></div>
+
+  <!-- Chai the pixel cat: roaming overlay + pet panel -->
+  <canvas class="cat-fx" id="catFx" aria-hidden="true"></canvas>
+  <button class="cat-pet" id="catPet" type="button" aria-label="Pet Chai" hidden>
+    <canvas id="catSprite" width="80" height="64" aria-hidden="true"></canvas>
+    <span class="cat-say" id="catSay" aria-hidden="true"><span class="cat-say-kicker" id="catSayKicker" hidden></span><span class="cat-say-text" id="catSayText"></span></span>
+    <span class="cat-thought" id="catThought" aria-hidden="true">
+      <span class="cat-thought-kicker">Focus</span>
+      <span class="cat-thought-time" id="catFocusTime">25:00</span>
+      <i class="cat-thought-dot cat-thought-dot-a"></i>
+      <i class="cat-thought-dot cat-thought-dot-b"></i>
+    </span>
+    <span class="cat-sad" id="catSad" aria-hidden="true">
+      <svg viewBox="0 0 12 12" width="42" height="42" shape-rendering="crispEdges"><use href="#i-sad"></use></svg>
+    </span>
+  </button>
+  <span class="sr-only" id="catLive" role="status" aria-live="polite"></span>
+
+  <!-- Quick add / edit dialog -->
+  <dialog class="task-dialog" id="taskDialog" aria-labelledby="modalTitle">
+    <section class="modal-card">
+      <button class="modal-close icon-btn" type="button" data-close aria-label="Close dialog">
+        <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+      </button>
+      <header class="modal-head">
+        <h2 id="modalTitle">What&rsquo;s on your mind?</h2>
+      </header>
+
+      <form id="taskForm" novalidate autocomplete="off">
+        <input class="title-input" id="taskTitle" name="title" type="text" maxlength="140" placeholder="What needs doing?" spellcheck="true" autofocus aria-label="Task name" aria-describedby="titleError">
+        <p class="form-error" id="titleError" role="alert" hidden>Give this task a name first.</p>
+
+        <div class="dest-grid" id="destGrid" role="group" aria-label="Where should it go?">
+          <button type="button" class="dest-tile" data-dest="inbox" aria-pressed="false" aria-label="Inbox — optional date, no time" style="--tile:var(--lane-inbox)">
+            <svg class="icon" aria-hidden="true"><use href="#i-inbox"></use></svg>
+            <span class="dest-name">Inbox</span>
+          </button>
+          <button type="button" class="dest-tile" data-dest="today" aria-pressed="true" aria-label="Daily — today, timed" style="--tile:var(--lane-today)">
+            <svg class="icon" aria-hidden="true"><use href="#i-sun"></use></svg>
+            <span class="dest-name">Daily</span>
+          </button>
+          <button type="button" class="dest-tile" data-dest="tomorrow" aria-pressed="false" aria-label="Tomorrow — timed" style="--tile:var(--lane-tomorrow)">
+            <svg class="icon" aria-hidden="true"><use href="#i-sunrise"></use></svg>
+            <span class="dest-name">Tomorrow</span>
+          </button>
+          <button type="button" class="dest-tile" data-dest="after" aria-pressed="false" aria-label="Day after tomorrow — timed" style="--tile:var(--lane-after)">
+            <svg class="icon" aria-hidden="true"><use href="#i-calendar"></use></svg>
+            <span class="dest-name">Day after tomorrow</span>
+          </button>
+        </div>
+
+        <div class="timed-fields" id="timedFields">
+          <div class="field field-time">
+            <label class="field-label" for="taskStart">Starts</label>
+            <input class="control control-time" id="taskStart" name="start" type="text" inputmode="numeric" maxlength="8" placeholder="09:00" autocomplete="off" spellcheck="false" aria-describedby="timeError">
+            <p class="form-error time-error" id="timeError" role="alert" hidden>Use a time like 09:30 or 2:30 pm.</p>
+          </div>
+          <div class="field field-duration">
+            <label class="field-label" for="taskDuration">Duration</label>
+            <div class="select-wrap">
+              <select class="control" id="taskDuration" name="duration"></select>
+              <svg class="icon select-chevron" aria-hidden="true"><use href="#i-chevron"></use></svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="inbox-fields" id="inboxFields" hidden>
+          <div class="cal-head">
+            <button class="cal-nav" type="button" data-cal="prev" aria-label="Previous month">‹</button>
+            <span class="cal-title" id="calTitle" aria-live="polite"></span>
+            <button class="cal-nav" type="button" data-cal="next" aria-label="Next month">›</button>
+            <button class="cal-clear" type="button" id="calClear" hidden>Clear date</button>
+          </div>
+          <div class="cal-weekdays" aria-hidden="true"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div>
+          <div class="cal-grid" id="calGrid" role="group" aria-label="Pick a date"></div>
+        </div>
+
+        <footer class="modal-foot">
+          <button class="btn btn-danger-ghost" id="deleteTaskBtn" type="button" hidden>
+            <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg><span>Delete</span>
+          </button>
+          <button class="btn btn-complete-ghost" id="completeTaskBtn" type="button" hidden>
+            <svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>Complete</span>
+          </button>
+          <span class="foot-spacer"></span>
+          <button class="btn btn-ghost" type="button" data-close>Cancel</button>
+          <button class="btn btn-primary" id="modalSubmit" type="submit">Add task</button>
+        </footer>
+      </form>
+    </section>
+  </dialog>
+
+  <!-- Garden: one shared surface — Chai's island on the left, the cat card on the right -->
+  <dialog class="task-dialog grove-dialog" id="groveDialog" aria-labelledby="groveTitle">
+    <section class="grove-card" id="groveCard">
+      <button class="modal-close icon-btn grove-close-x" type="button" data-grove-close aria-label="Close Garden">
+        <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+      </button>
+      <header class="grove-head">
+        <h2 id="groveTitle"><span id="groveTitleName">Chai</span>&rsquo;s <em>garden</em></h2>
+        <div class="grove-head-right">
+          <div class="grove-sky-status" aria-label="Current time in India">
+            <span id="grovePhase">Night</span><b id="groveClock">--:-- IST</b>
+          </div>
+          <div class="grove-tools" role="group" aria-label="Garden controls">
+            <button class="grove-tool" id="grovePanelBtn" type="button" aria-controls="petPanel groveCard" aria-expanded="true" aria-label="Minimize the pet panel and zoom the island" title="Minimize the pet panel and zoom the island">
+              <svg class="icon" aria-hidden="true"><use id="grovePanelIcon" href="#i-panel"></use></svg>
+              <span class="grove-tool-label" id="grovePanelLabel">Minimize pet panel</span>
+            </button>
+            <button class="grove-tool grove-tool-icon" id="groveBoardBtn" type="button" aria-haspopup="dialog" aria-label="Garden board — leaderboard" title="Garden board">
+              <svg class="icon" aria-hidden="true"><use href="#i-trophy"></use></svg>
+            </button>
+            <button class="grove-tool grove-tool-icon" id="groveHelpBtn" type="button" aria-label="How the garden works" title="How the garden works">
+              <svg class="icon" aria-hidden="true"><use href="#i-help"></use></svg>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div class="grove-grid">
+        <div class="grove-stage" id="groveStage">
+          <canvas id="groveCanvas" width="480" height="280" role="img" aria-label="A pixel-art floating island with trees planted for completed focus blocks."></canvas>
+          <div class="grove-hud"><span>Trees</span><b id="groveTreesHud">0</b></div>
+          <div class="grove-hud grove-hud-right"><span>Focus</span><b id="groveFocusHud">0m</b></div>
+          <div class="grove-tree-tip" id="groveTreeTip" aria-live="polite" hidden><b id="groveTreeTipTitle"></b><span id="groveTreeTipText"></span></div>
+          <div class="grove-fieldbar">
+            <button class="grove-chip" id="groveFieldPrev" type="button" aria-label="Previous field" title="Previous field"><svg class="icon" aria-hidden="true"><use href="#i-prev"></use></svg></button>
+            <span class="grove-field-name" id="groveFieldName">Field 1 · Meadow</span>
+            <button class="grove-chip" id="groveFieldNext" type="button" aria-label="Next field" title="Next field"><svg class="icon" aria-hidden="true"><use href="#i-next"></use></svg></button>
+          </div>
+          <button class="grove-chip grove-chip-add" id="groveAddFieldBtn" type="button" aria-haspopup="dialog" aria-label="Add a field with a new biome" title="Add a field"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg><span>Field</span></button>
+          <div class="grove-scan" aria-hidden="true"></div>
+        </div>
+        <span class="sr-only" id="groveLive" role="status" aria-live="polite"></span>
+
+        <section class="chai-card" id="petPanel" aria-label="Chai the cat">
+          <div class="pet-scene">
+            <canvas id="catPreview" width="316" height="138" aria-hidden="true"></canvas>
+          </div>
+          <div class="pet-id">
+            <span class="pet-kicker">Your cat</span>
+            <input class="pet-name" id="catNameInput" type="text" maxlength="16" value="Chai" autocomplete="off" spellcheck="false" aria-label="Your cat's name" title="Rename your cat" enterkeyhint="done">
+            <p class="pet-mood"><span class="pet-rank" id="catRank">Shy Stranger</span><span class="pet-mood-text" id="catMood">Chilling by your side</span></p>
+          </div>
+          <div class="pet-bond">
+            <div class="pet-bond-head"><span>Bond</span><span id="catXpText">0 / 20 XP</span></div>
+            <div class="pet-bond-track" id="catXpTrack" role="progressbar" aria-label="Bond progress" aria-valuemin="0" aria-valuemax="20" aria-valuenow="0"><i id="catXpFill"></i></div>
+          </div>
+          <div class="pet-actions" id="catActions">
+            <button class="pet-act pet-act-pet" id="catPetBtn" type="button" aria-label="Pet your cat">
+              <svg class="icon" aria-hidden="true"><use href="#i-heart"></use></svg><span>Pet</span><small id="catPetCd"></small>
+            </button>
+            <button class="pet-act pet-act-treat" id="catTreatBtn" type="button" aria-label="Give your cat a treat">
+              <svg class="icon" aria-hidden="true"><use href="#i-fish"></use></svg><span>Treat</span><small id="catTreatCd"></small>
+            </button>
+            <button class="pet-act pet-act-play" id="catPlayBtn" type="button" aria-label="Play with your cat">
+              <svg class="icon" aria-hidden="true"><use href="#i-butterfly"></use></svg><span>Play</span><small id="catPlayCd"></small>
+            </button>
+          </div>
+          <div class="pet-session" id="catSession">
+            <button class="pet-mini pet-focus-btn" id="catFocusBtn" type="button" aria-label="Start a 25 minute focus nap" aria-pressed="false">
+              <svg class="icon" aria-hidden="true"><use href="#i-moon"></use></svg><span class="pet-mini-label" id="catFocusLabel">Focus nap</span><small id="catFocusCd">25 min</small>
+            </button>
+            <button class="pet-mini pet-away-btn" id="catAwayBtn" type="button" aria-label="Send Chai away">
+              <svg class="icon" aria-hidden="true"><use href="#i-leave"></use></svg><span class="pet-mini-label">Go away</span>
+            </button>
+          </div>
+          <div class="pet-away-box" id="catAwayBox" hidden>
+            <svg class="cat-sad-svg" viewBox="0 0 12 12" width="42" height="42" shape-rendering="crispEdges" aria-hidden="true"><use href="#i-sad"></use></svg>
+            <div class="pet-away-copy">
+              <strong id="catAwayTitle">Chai is away</strong>
+              <span id="catAwayText">Wandered off with a tiny sad face. Call them back whenever you like.</span>
+            </div>
+            <button class="pet-call-btn" id="catCallBtn" type="button" aria-label="Call Chai back">
+              <svg class="icon" aria-hidden="true"><use href="#i-heart"></use></svg><span>Call back</span>
+            </button>
+          </div>
+        </section>
+
+      </div>
+
+      <div class="grove-below" id="groveBelow">
+        <div class="pet-toggles" id="catToggles" role="group" aria-label="Chai's settings">
+          <button class="pet-toggle" id="catSoundToggle" type="button" aria-pressed="true">
+            <svg class="icon" aria-hidden="true"><use id="catSoundIcon" href="#i-sound"></use></svg><span>Sound</span><b id="catSoundState">On</b>
+          </button>
+          <button class="pet-toggle" id="catRoamToggle" type="button" aria-pressed="true">
+            <svg class="icon" aria-hidden="true"><use href="#i-roam"></use></svg><span>Roam</span><b id="catRoamState">On</b>
+          </button>
+          <button class="pet-toggle" id="catPurrToggle" type="button" aria-pressed="true">
+            <svg class="icon" aria-hidden="true"><use href="#i-purr"></use></svg><span>Purr</span><b id="catPurrState">On</b>
+          </button>
+        </div>
+      </div>
+
+      <footer class="grove-foot">
+        <div class="grove-foot-actions">
+          <button class="sr-only" id="groveCallBtn" type="button" hidden tabindex="-1" aria-hidden="true"><span id="groveCallLabel">Call Chai back</span></button>
+          <button class="btn btn-ghost grove-done-btn" type="button" data-grove-close>Keep going</button>
+        </div>
+      </footer>
+    </section>
+  </dialog>
+
+  <!-- Date-wise search board -->
+  <dialog class="task-dialog search-dialog" id="searchDialog" aria-labelledby="searchTitle">
+    <section class="modal-card search-card">
+      <button class="modal-close icon-btn" type="button" data-search-close aria-label="Close search">
+        <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+      </button>
+      <header class="modal-head search-head">
+        <h2 id="searchTitle">Search <em>tasks</em></h2>
+      </header>
+      <div class="search-bar">
+        <label class="search-input-wrap">
+          <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+          <span class="sr-only">Search tasks by name</span>
+          <input class="search-input" id="searchInput" type="search" placeholder="Find a task…" autocomplete="off" spellcheck="false">
+        </label>
+        <label class="search-date-wrap">
+          <svg class="icon" aria-hidden="true"><use href="#i-calendar"></use></svg>
+          <span class="sr-only">Filter by date</span>
+          <input class="search-date" id="searchDate" type="date">
+        </label>
+        <button class="search-clear" id="searchClear" type="button" hidden>Clear</button>
+      </div>
+      <div class="search-days" role="group" aria-label="Jump to a day">
+        <button class="search-day" type="button" data-search-day="today" aria-pressed="false">Today</button>
+        <button class="search-day" type="button" data-search-day="tomorrow" aria-pressed="false">Tomorrow</button>
+        <button class="search-day" type="button" data-search-day="after" aria-pressed="false">Day after</button>
+      </div>
+      <div class="search-results" id="searchResults" aria-label="Task results"></div>
+      <p class="sr-only" id="searchStatus" role="status" aria-live="polite"></p>
+    </section>
+  </dialog>
+
+  <!-- Add a field: pick a biome for a new island -->
+  <dialog class="task-dialog field-dialog" id="fieldDialog" aria-labelledby="fieldTitle">
+    <section class="modal-card field-card" tabindex="-1">
+      <button class="modal-close icon-btn" type="button" data-field-close aria-label="Close add field">
+        <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+      </button>
+      <header class="modal-head field-head">
+        <h2 id="fieldTitle">Add a <em>field</em></h2>
+      </header>
+      <p class="field-lead">Each field is its own floating island with its own biome — one field per biome, so no two fields share a name. Biomes unlock one at a time in a fixed order as you finish focus sessions (25+ minute blocks); trees grow the species of their field.</p>
+      <div class="biome-list" id="biomeList" role="group" aria-label="Biomes"></div>
+      <div class="field-manage" id="fieldManage" hidden></div>
+      <p class="field-note" id="fieldCountNote" role="status"></p>
+    </section>
+  </dialog>
+
+  <!-- Garden board: one row per synced device / pet, saved in the synced file -->
+  <dialog class="task-dialog board-dialog" id="boardDialog" aria-labelledby="boardTitle">
+    <section class="modal-card board-card" tabindex="-1">
+      <button class="modal-close icon-btn" type="button" data-board-close aria-label="Close garden board">
+        <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+      </button>
+      <header class="modal-head board-head">
+        <h2 id="boardTitle">Garden <em>board</em></h2>
+      </header>
+      <p class="field-lead">Every device that paints this garden adds its pet here — pet name, trees, focus time and fields. The board is saved in your tasks file, so it rides along with OneDrive sync and backups instead of living only in this browser.</p>
+      <div class="board-cols" aria-hidden="true"><span>#</span><span>Pet</span><span>Trees</span><span>Focus</span><span>Fields</span></div>
+      <ol class="board-list" id="boardRows"></ol>
+      <p class="field-note" id="boardNote"></p>
+      <footer class="modal-foot board-foot">
+        <span class="foot-spacer"></span>
+        <button class="btn btn-primary" type="button" data-board-close>Got it</button>
+      </footer>
+    </section>
+  </dialog>
+
+  <!-- How it works -->
+  <dialog class="task-dialog help-dialog" id="helpDialog" aria-labelledby="helpTitle">
+    <section class="modal-card help-card" tabindex="-1">
+      <button class="modal-close icon-btn" type="button" data-help-close aria-label="Close help">
+        <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+      </button>
+      <header class="modal-head help-head">
+        <h2 id="helpTitle">How TDTB <em>works</em></h2>
+      </header>
+      <div class="help-list">
+        <section class="help-item">
+          <h3>Timeboard</h3>
+          <p>Three days side by side: <b>Daily</b>, <b>Tomorrow</b> and <b>Day after</b>. Click an empty spot to add a block, drag a block to move it, or pull its bottom edge to change its length. Click a block to edit or complete it.</p>
+        </section>
+        <section class="help-item">
+          <h3>Things to do</h3>
+          <p>The left list holds everything still open. Tick the circle to finish a task, or click its title to edit it. Drag a task onto a day to schedule it, and drag a timed task back onto the list to return it to <b>Inbox</b>.</p>
+        </section>
+        <section class="help-item" id="help-garden">
+          <h3>Garden</h3>
+          <p>Finish a timed block of <b>25 minutes or more</b> to plant a tree in <span class="help-cat-name">Chai</span>&rsquo;s garden — the longer the block, the bigger the tree, from a 25–30 minute sapling up to a 2-hour giant. Each finished block is one <b>focus session</b>, and new biomes unlock one at a time in a fixed order as you reach session milestones (Meadow is yours from the start, and an unlock never reverses); each new biome simply appears in <b>+ Field</b> when it opens. <b>Drag a tree</b> to move it, or tap it and then tap a free plot; big trees need a roomier plot towards the front. <b>Field</b> adds an unlocked biome as another island — one field per biome, never two of the same. Trees grow the species of their field (a moved tree is transplanted into its new biome&rsquo;s tree). Each new field rolls its own pond or river with bridges, optional hills and its own stones; it keeps snowing in the taiga, while other fields only get an occasional shower. Every field grows on its own: its 5th, 10th and 15th tree each make it a size bigger (10×10 up to 13×13). When every field is full a new tree waits until you add a field with <b>+ Field</b>. The trophy opens the garden board, saved with your tasks. Your cat lives here too: pet, treat or play to grow your bond, or start a 25-minute focus nap.</p>
+        </section>
+        <section class="help-item">
+          <h3>Search</h3>
+          <p>The magnifier opens a date-wise search board. Type to match a task name, pick a day, or tap <b>Today</b>, <b>Tomorrow</b> or <b>Day after</b>. Click any result to open it.</p>
+        </section>
+        <section class="help-item">
+          <h3>Keys</h3>
+          <dl class="help-keys">
+            <div><dt><kbd>Q</kbd></dt><dd>New task</dd></div>
+            <div><dt><kbd>/</kbd></dt><dd>Search</dd></div>
+            <div><dt><kbd>?</kbd></dt><dd>This guide</dd></div>
+            <div><dt><kbd>Esc</kbd></dt><dd>Close</dd></div>
+          </dl>
+        </section>
+      </div>
+      <footer class="modal-foot help-foot">
+        <span class="foot-spacer"></span>
+        <button class="btn btn-primary" type="button" data-help-close>Got it</button>
+      </footer>
+    </section>
+  </dialog>
+
+  <input type="file" id="importFile" accept=".json,application/json" hidden>
+</body>
+</html>

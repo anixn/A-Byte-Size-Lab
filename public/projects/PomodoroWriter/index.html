@@ -11,10 +11,10 @@
   <meta property="og:description"
         content="A simple distraction-free writer with Pomodoro timer, tasks, text-quality assessment, and Mermaid diagram support" />
   <meta property="og:image" content="https://www.ankitdeshmukh.com/assets/mermaid-preview.png" />
-  <meta property="og:url" content="https://www.ankitdeshmukh.com/" />
+  <meta property="og:url" content="https://www.ankitdeshmukh.com/projects/PomodoroWriter/" />
   <meta property="og:type" content="website" />
-  <link rel="icon" href="https://ankitdeshmukh.com/projects/PomodoroWriter/favicon.ico"/>
-  <link rel="icon" type="image/png" sizes="16x16" href="https://ankitdeshmukh.com/projects/PomodoroWriter/favicon.png" />
+  <link rel="icon" href="favicon.ico" />
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon.png" />
   <link rel="apple-touch-icon" href="https://www.ankitdeshmukh.com/apple-touch-icon.png" />
 
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-R5FJKDQD1M"></script>
@@ -30,64 +30,248 @@
 
   <meta name="author" content="Dr. Ankit Deshmukh" />
   <link rel="canonical" href="https://www.ankitdeshmukh.com/projects/PomodoroWriter/" />
-  <meta name="google-site-verification" content="G-R5FJKDQD1M" />
 
   <!-- CodeMirror 5 CSS -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/codemirror.min.css" />
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/theme/monokai.min.css" />
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/theme/gruvbox-dark.min.css" />
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/addon/display/fullscreen.min.css" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css" crossorigin="anonymous" />
-
-  <!-- Mermaid CSS (Mermaid will inject its own styling) -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/codemirror.min.css"
+        integrity="sha384-zaeBlB/vwYsDRSlFajnDd7OydJ0cWk+c2OWybl3eSUf6hW2EbhlCsQPqKr3gkznT" crossorigin="anonymous" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/theme/gruvbox-dark.min.css"
+        integrity="sha384-cM2QDlYON97s7j7H43l5VZLj02XPhAYE8pVYT9dTRATeK1P9/ot8sgH4sDM1Sn/G" crossorigin="anonymous" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/addon/display/fullscreen.min.css"
+        integrity="sha384-uuIczW2AGKADJpvg6YiNBJQWE7duDkgQDkndYEsbUGaLm8SPJZzlly6hcEo0aTlW" crossorigin="anonymous" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/addon/dialog/dialog.min.css"
+        integrity="sha384-MomRjC6IKuGHk2XIFKXAwFx0gytd6+ZsF9pnFM3JWZV5izBqPgoLapxRqG1h5IKm" crossorigin="anonymous" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css"
+        integrity="sha384-GvrOXuhMATgEsSwCs4smul74iXGOixntILdUW9XmUC6+HX0sLNAK3q71HotJqlAn" crossorigin="anonymous" />
 
   <!-- html2canvas (for PNG export) -->
-  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"
+          integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
 
   <!-- Custom Fonts & Root Colors -->
   <link rel="stylesheet" href="style.css" />
 
   <!-- Highlight.js CSS -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/vs2015.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/vs2015.min.css"
+        integrity="sha384-BE+nmfgoK1j3fBxbLI64Jzf52Mx/QAyw+4O7GyPYevJnAyrljCoRtQkYNfCfuWPF" crossorigin="anonymous" />
 </head>
 
 <body data-theme="dark">
   <div class="writing-container">
-    <div class="header">
-      <div style="display: flex; align-items: center; flex-wrap: wrap;">
-        <div class="stats" style="font-size: 1.3rem;">
-          <span id="statsDisplay">Words: 0 </span>
+    <header class="header">
+      <div class="header-top">
+        <div class="header-meta">
+          <div class="stats">
+            <span id="statsDisplay">Words: 0</span>
+          </div>
+          <div class="save-status">
+            <span class="save-indicator" id="saveIndicator" data-tooltip="Saved locally"></span>
+            <span class="save-label" id="saveLabel">Saved</span>
+          </div>
         </div>
-        <div class="save-status">
-          <span class="save-indicator" id="saveIndicator" data-tooltip="Saved locally"></span>
-        </div>
+        <button type="button" class="toggle-btn header-toggle" id="toggleHeaderBtn"
+                data-tooltip="Hide toolbar" aria-label="Hide toolbar" aria-expanded="true">❱</button>
       </div>
-      <div class="controls">
-        <!-- ARROW TO HIDE/SHOW ALL HEADER BUTTONS -->
-        <button type="button"
-                style="color: var(--text-color); font-size: 1.6rem; border: none;"
-                class="toggle-btn"
-                id="toggleHeaderBtn"
-                data-tooltip="Hide/Show All">❱</button>
 
-        <!-- ALL OTHER HEADER BUTTONS (TO BE TOGGLED) -->
-        <button type="button" style="color: var(--acc-color);" class="toggle-btn" id="saveBtn"
-                data-tooltip="Save Markdown File (Ctrl+S)">Save .md</button>
-        <button type="button" style="color: var(--acc-color);" class="toggle-btn" id="openBtn"
-                data-tooltip="Open Markdown File (Ctrl+O)">Open .md</button>
-        <input type="file" accept=".md" id="fileInput" style="display:none" />
-        <button type="button" class="toggle-btn" id="spellCheckToggle" data-tooltip="Toggle Spellcheck (Ctrl+K)">Spell On</button>
-        <button type="button" class="toggle-btn" id="modeToggle" data-tooltip="Toggle Preview (Ctrl+L)">Preview</button>
-        <button type="button" class="toggle-btn" id="zenToggle" data-tooltip="Toggle Zen Mode (Ctrl+Z)">Zen</button>
-        <button type="button" class="toggle-btn" id="themeToggle" data-tooltip="Toggle Theme">Light Mode</button>
+      <div class="header-tools" id="headerTools">
+        <div class="controls" role="toolbar" aria-label="Writer toolbar">
+          <div class="control-group" role="group" aria-label="File">
+            <button type="button" class="toggle-btn" id="saveBtn"
+                    data-tooltip="Save Markdown File (Ctrl+S)"
+                    aria-label="Save Markdown file">Save .md</button>
+            <button type="button" class="toggle-btn" id="openBtn"
+                    data-tooltip="Open Markdown File (Ctrl+O)"
+                    aria-label="Open Markdown file">Open .md</button>
+            <input type="file" accept=".md,.markdown,.txt" id="fileInput" style="display:none" />
+            <button type="button" class="toggle-btn" id="historyBtn"
+                    data-tooltip="Version history &amp; backup"
+                    aria-label="Version history and backup">History</button>
+          </div>
+
+          <span class="control-divider" aria-hidden="true"></span>
+
+          <div class="control-group" role="group" aria-label="Writing aids">
+            <button type="button" class="toggle-btn" id="spellCheckToggle"
+                    data-tooltip="Spellcheck: On (Ctrl+K)"
+                    aria-label="Toggle spellcheck" aria-pressed="true">Spell On</button>
+            <button type="button" class="toggle-btn" id="modeToggle"
+                    data-tooltip="Toggle Preview (Ctrl+L)"
+                    aria-label="Toggle preview" aria-pressed="false">Preview</button>
+            <button type="button" class="toggle-btn" id="typewriterToggle"
+                    data-tooltip="Typewriter centering (Alt+T)"
+                    aria-label="Toggle typewriter centering" aria-pressed="false">Center</button>
+            <button type="button" class="toggle-btn" id="focusToggle"
+                    data-tooltip="Focus dim current paragraph (Alt+F)"
+                    aria-label="Toggle focus dim" aria-pressed="false">Focus</button>
+            <button type="button" class="toggle-btn" id="soundToggle"
+                    data-tooltip="Typewriter sound"
+                    aria-label="Toggle typewriter sound" aria-pressed="false">Sound Off</button>
+            <div class="font-menu-wrap">
+              <button type="button" class="toggle-btn" id="fontToggle"
+                      data-tooltip="Editor font &amp; size"
+                      aria-label="Editor font and size" aria-haspopup="true" aria-expanded="false">Aa</button>
+              <div id="fontMenu" class="font-menu" hidden>
+                <label>Font
+                  <select id="fontFamilySelect" aria-label="Editor font family">
+                    <option value="sans">Sans</option>
+                    <option value="serif">Serif</option>
+                    <option value="mono">Mono</option>
+                  </select>
+                </label>
+                <label>Size
+                  <select id="fontSizeSelect" aria-label="Editor font size">
+                    <option value="sm">Small</option>
+                    <option value="md">Medium</option>
+                    <option value="lg">Large</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <span class="control-divider" aria-hidden="true"></span>
+
+          <div class="control-group" role="group" aria-label="View">
+            <button type="button" class="toggle-btn" id="zenToggle"
+                    data-tooltip="Toggle Zen Mode (Alt+Z)"
+                    aria-label="Toggle Zen Mode">Zen</button>
+            <button type="button" class="toggle-btn" id="themeToggle"
+                    data-tooltip="Toggle Theme"
+                    aria-label="Toggle color theme">Light Mode</button>
+            <button type="button" class="toggle-btn" id="helpBtn"
+                    data-tooltip="Keyboard shortcuts (?)"
+                    aria-label="Keyboard shortcuts">?</button>
+          </div>
+        </div>
       </div>
-    </div>
+    </header>
     <div class="content">
       <!-- Use a <textarea> so CodeMirror can attach itself -->
       <textarea id="editor"></textarea>
       <div class="preview" id="preview"></div>
     </div>
+  </div>
+
+  <!-- Tiny floating controls shown only in Zen mode -->
+  <div id="zen-bar" aria-label="Zen mode controls">
+    <button type="button" class="zen-btn" id="zenTypewriterBtn" aria-label="Toggle typewriter centering">Center</button>
+    <button type="button" class="zen-btn" id="zenFocusBtn" aria-label="Toggle focus dim">Focus</button>
+    <button type="button" class="zen-btn" id="zenExitBtn" aria-label="Exit Zen mode">Exit Zen (Esc)</button>
+  </div>
+
+  <!-- =========================
+       FOCUS PANE: timer + audio + readability
+       ========================= -->
+  <div id="timers-container" aria-label="Writing tools">
+    <section id="focus-pane" class="tool-panel focus-pane" aria-label="Focus and readability" data-phase="work">
+      <button type="button" id="minimizeBtn" class="panel-toggle"
+              aria-controls="focusPaneBody" aria-expanded="true"
+              aria-label="Collapse focus pane" title="Collapse focus pane (Ctrl+M)">
+        <span class="panel-head-main">
+          <span class="panel-dot" aria-hidden="true"></span>
+          <span class="panel-label">Pomodoro</span>
+          <span class="timer-phase" id="timer-phase">Focus</span>
+          <span class="panel-summary" id="timerSummary">25:00</span>
+        </span>
+        <span class="panel-chevron" aria-hidden="true"></span>
+      </button>
+
+      <div class="panel-body" id="focusPaneBody">
+        <div class="pane-section focus-section">
+          <div class="timer-row">
+            <button type="button" id="decrease-time" class="time-adjust"
+                    aria-label="Decrease time by 5 minutes" title="Decrease time by 5 minutes">&minus;5</button>
+            <div class="timer-display" id="timer" aria-live="off">
+              <span id="minutes">25</span>:<span id="seconds">00</span>
+            </div>
+            <button type="button" id="increase-time" class="time-adjust"
+                    aria-label="Increase time by 5 minutes" title="Increase time by 5 minutes">+5</button>
+          </div>
+
+          <div class="timer-action-row">
+            <button type="button" id="toggle-timer" class="focus-btn focus-btn-primary"
+                    aria-pressed="false" aria-label="Start timer" title="Start timer">
+              <svg class="focus-icon focus-icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <polygon points="7 4 20 12 7 20 7 4"></polygon>
+              </svg>
+              <svg class="focus-icon focus-icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+                <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+              </svg>
+              <span id="timerActionLabel">Start</span>
+            </button>
+            <button type="button" id="reset" class="focus-btn focus-btn-reset"
+                    aria-label="Reset timer" title="Reset timer">
+              <svg class="focus-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                <path d="M3 3v5h5"></path>
+              </svg>
+              <span>Reset</span>
+            </button>
+            <button type="button" id="toggle-music" class="focus-btn music-toggle"
+                    aria-pressed="false" aria-label="Play background music" title="Play background music">
+              <svg class="focus-icon music-icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 18V5l12-2v13"></path>
+                <circle cx="6" cy="18" r="3"></circle>
+                <circle cx="18" cy="16" r="3"></circle>
+              </svg>
+              <svg class="focus-icon music-icon-muted" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <path clip-rule="evenodd" fill-rule="evenodd"
+                      d="m2 7.5v3c0 .8.6 1.5 1.4 1.5h2.3l3.2 2.8c.1.1.3.2.4.2s.2 0 .3-.1c.2-.1.4-.4.4-.7v-.9l-7.2-7.2c-.5.2-.8.8-.8 1.4zm8 2v-5.8c0-.3-.1-.5-.4-.7-.1 0-.2 0-.3 0s-.3 0-.4.2l-2.8 2.5-4.1-4.1-1 1 3.4 3.4 5.6 5.6 3.6 3.6 1-1z"></path>
+              </svg>
+            </button>
+          </div>
+
+          <div class="audio-picker" title="Background music track">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 18V5l12-2v13"></path>
+              <circle cx="6" cy="18" r="3"></circle>
+              <circle cx="18" cy="16" r="3"></circle>
+            </svg>
+            <select id="audio-select" aria-label="Background music track">
+              <option value="../../audio/background.opus">Cosmic Hymn</option>
+              <option value="../../audio/background2.opus">Muse</option>
+              <option value="../../audio/background3.opus">Burble</option>
+              <option value="../../audio/background4.opus">ADHD Focus</option>
+              <option value="../../audio/background5.opus">BiNural Beats</option>
+            </select>
+          </div>
+
+          <div class="task-controls">
+            <div class="task-input">
+              <input type="text" id="taskInput" placeholder="Add a task to focus on&hellip;" aria-label="New task" />
+              <button type="button" class="timer-button" id="addTask">Add</button>
+            </div>
+            <ul id="taskList" class="task-list"></ul>
+          </div>
+          <div id="pomodoro-count">Pomodoros: 0</div>
+        </div>
+
+        <div class="pane-divider" aria-hidden="true"></div>
+
+        <div class="pane-section readability-section" aria-label="Readability">
+          <div class="readability-head">
+            <span class="section-label">Readability</span>
+            <span class="readability-hint">Flesch scores</span>
+          </div>
+          <div class="readability-grid">
+            <div class="readability-card" title="Flesch Reading Ease: score from 0&ndash;100. Higher is easier to read.">
+              <span class="readability-value" id="readingEase">&mdash;</span>
+              <span class="readability-label">Reading ease</span>
+              <span class="readability-band" id="readingEaseBand">&mdash;</span>
+              <span class="readability-meter" aria-hidden="true"><span id="readingEaseMeter"></span></span>
+            </div>
+            <div class="readability-card grade-card" title="Flesch&ndash;Kincaid Grade: US school grade level needed to read the text.">
+              <span class="readability-value" id="fkGrade">&mdash;</span>
+              <span class="readability-label">Grade level</span>
+              <span class="readability-band" id="gradeBand">&mdash;</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
   </div>
 
   <!-- Footer -->
@@ -97,99 +281,100 @@
     <a style="color: var(--text-color);" href="https://www.ankitdeshmukh.com/tools/pomodorowriter/" target="_blank" rel="noopener">Documentation</a>
   </div>
 
-  <!-- =========================
-       TIMERS CONTAINER
-       ========================= -->
-  <div id="timers-container">
-    <!-- Pomodoro Timer with Audio & Tasks -->
-    <div id="pomodoro-timer">
-      <button type="button" id="minimizeBtn" aria-label="Minimize Pomodoro Timer" title="Minimize Timer (Ctrl+M)">✕</button>
-      <div class="timer-display" id="timer">
-        <span id="minutes">25</span>:<span id="seconds">00</span>
-      </div>
-      <div class="timer-controls">
-        <button type="button" id="toggle-timer" class="timer-button">Start</button>
-        <button type="button" id="reset" class="timer-button">Reset</button>
-        <!-- Audio Controls -->
-        <div id="audio-controls">
-          <button type="button" id="toggle-music" class="timer-button">Play Music</button>
-          <select id="audio-select">
-            <option value="/audio/background.opus">Cosmic</option>
-            <option value="/audio/background2.opus">Muse</option>
-            <option value="/audio/background3.opus">Burble</option>
-            <option value="/audio/background4.opus">Focus</option>
-            <option value="/audio/background5.opus">ADHD</option>
-          </select>
-        </div>
-        <!-- Task Management -->
-        <div class="task-controls">
-          <div class="task-input">
-            <input type="text" id="taskInput" placeholder="Add new task..." style="width: 10rem;" />
-            <button type="button" class="timer-button" id="addTask">Add</button>
-          </div>
-          <ul id="taskList" class="task-list"></ul>
-        </div>
-        <!-- Pomodoro Count -->
-        <div id="pomodoro-count">Pomodoros: 0</div>
-      </div>
-    </div>
+  <!-- Spelling suggestions popover -->
+  <div id="spellPopover" class="spell-popover" role="dialog" aria-label="Spelling suggestions" hidden></div>
 
-    <!-- Assessment Timer & Metrics -->
-    <div id="assess-timer">
-      <div id="assessment-panel1">
-        <button type="button" id="assessmentMinimizeBtn1" title="Minimize Assessment (Ctrl+M)">✕</button>
-        <div class="assessment-content">
-          <div class="assessment-metric" title="US school grade level. Lower is easier to read."
-               style="padding-top: 10px;">
-            <label>Flesch–Kincaid Grade:</label> <span id="fkGrade">—</span>
-          </div>
-          <div class="assessment-metric" title="Score between 0–100. Higher is easier to read.">
-            <label>Reading Ease:</label> <span id="readingEase">—</span>
-          </div>
-          <div class="assessment-metric"
-               title="Number of years of formal education needed to easily understand a piece of writing.">
-            <label>Gunning Fog Index:</label> <span id="gunningFog">—</span>
-          </div>
-          <div class="assessment-metric" title="Grade level based on letters and sentences.">
-            <label>Coleman–Liau Index:</label> <span id="colemanLiau">—</span>
-          </div>
-          <div class="assessment-metric" title="Average characters per word.">
-            <label>Avg. Word Length:</label> <span id="avgWordLength">—</span>
-          </div>
-          <div class="assessment-metric" title="Average words per sentence.">
-            <label>Avg. Sentence Length:</label> <span id="avgSentenceLength">—</span>
-          </div>
-          <div class="assessment-metric" title="Count of Academic Word List (AWL) matches.">
-            <label>AWL Matches:</label> <span id="awlCount">—</span>
-          </div>
-        </div>
+  <!-- Hidden Audio Elements -->
+  <audio id="background-audio" src="../../audio/background.opus" loop preload="none"></audio>
+
+  <!-- Version History Modal -->
+  <div id="historyModal" class="modal-overlay" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+      <div class="modal-header">
+        <h2 id="historyTitle">Version history</h2>
+        <button type="button" class="modal-close" id="historyClose" aria-label="Close history">✕</button>
+      </div>
+      <p class="modal-note">Snapshots are stored in this browser. Click one to restore it. Your current text is saved as a snapshot first, so you can always get back. Restoring resets the editor undo history.</p>
+      <div class="modal-actions">
+        <button type="button" class="timer-button" id="backupBtn">Download backup (.md)</button>
+      </div>
+      <ul id="historyList" class="history-list"></ul>
+    </div>
+  </div>
+
+  <!-- Keyboard Shortcuts Modal -->
+  <div id="helpModal" class="modal-overlay" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+      <div class="modal-header">
+        <h2 id="helpTitle">Keyboard shortcuts</h2>
+        <button type="button" class="modal-close" id="helpClose" aria-label="Close shortcuts">✕</button>
+      </div>
+      <div class="shortcut-list">
+        <div><kbd>Ctrl</kbd> + <kbd>S</kbd><span>Save / download .md</span></div>
+        <div><kbd>Ctrl</kbd> + <kbd>O</kbd><span>Open .md file</span></div>
+        <div><kbd>Ctrl</kbd> + <kbd>L</kbd><span>Toggle preview</span></div>
+        <div><kbd>Ctrl</kbd> + <kbd>M</kbd><span>Collapse / expand focus pane</span></div>
+        <div><kbd>Ctrl</kbd> + <kbd>K</kbd><span>Toggle spellcheck</span></div>
+        <div><kbd>Ctrl</kbd> + <kbd>B</kbd><span>Bold selection</span></div>
+        <div><kbd>Ctrl</kbd> + <kbd>I</kbd><span>Italic selection</span></div>
+        <div><kbd>Ctrl</kbd> + <kbd>F</kbd><span>Find / replace</span></div>
+        <div><kbd>Alt</kbd> + <kbd>Z</kbd><span>Toggle Zen mode</span></div>
+        <div><kbd>Alt</kbd> + <kbd>T</kbd><span>Toggle typewriter centering</span></div>
+        <div><kbd>Alt</kbd> + <kbd>F</kbd><span>Toggle focus dim</span></div>
+        <div><kbd>F11</kbd><span>Fullscreen editor</span></div>
+        <div><kbd>Esc</kbd><span>Exit fullscreen / Zen / close dialog</span></div>
+        <div><kbd>?</kbd><span>Open this shortcuts dialog</span></div>
+        <div><kbd>Enter</kbd><span>Continue Markdown lists</span></div>
       </div>
     </div>
   </div>
 
-  <!-- Hidden Audio Elements -->
-  <audio id="audio-unlocker" style="display: none;"></audio>
-  <audio id="background-audio" src="/audio/background.opus" loop></audio>
-
   <!-- CodeMirror 5 and Dependencies -->
-  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/codemirror.min.js"></script>
-  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/addon/display/placeholder.min.js"></script>
-  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/mode/markdown/markdown.min.js"></script>
-  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/addon/display/fullscreen.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js" crossorigin="anonymous"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/codemirror.min.js"
+          integrity="sha384-1sDIbxQcjDx4GynA4WOrWvnU3zxW1rhX8zQFU6RYCqIIiUOo7s4tiTQayA3zX/Ed" crossorigin="anonymous"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/addon/display/placeholder.min.js"
+          integrity="sha384-l05Wp1XtebCkGEIvEqqocN2o/YCyo0osxmJkB2k1cKkA29Au//d29LAph5kRro5I" crossorigin="anonymous"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/mode/markdown/markdown.min.js"
+          integrity="sha384-nPWqI+4+e+SwcpI6LVYBpaQd+zIZIQgC6lN7Gep8MJQr5DdmMGtWV8qJQgcyODcF" crossorigin="anonymous"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/addon/display/fullscreen.min.js"
+          integrity="sha384-mlEZFcWl5HzvZ6rIROEnNm825OC0Gw5KMZkilPtaJL7BGiluUu4c8Ws3IaNauZTh" crossorigin="anonymous"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/addon/edit/continuelist.min.js"
+          integrity="sha384-ew54Ry5+wy74QeO2dHPrrhU+KDKvd1D6yOI2/K31tuA7IuzhvUpPqDNbqSR1UEWM" crossorigin="anonymous"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/addon/search/searchcursor.min.js"
+          integrity="sha384-ILkploZWukdp1VMmzMnE+32H0mgy2e+w29evc4grALGOqIRGBgbBGrwkX7a6zK7y" crossorigin="anonymous"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/addon/search/search.min.js"
+          integrity="sha384-v64L7YTJ/ullw5v36qIJcvWAxuEnRGu9E326vUV3Ro7sx4HCZHIDTphKO53htazT" crossorigin="anonymous"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/addon/dialog/dialog.min.js"
+          integrity="sha384-3COleknUtlGKoEOR9Wm7WKVRyS6ljwYU2x1ebD8nd6ujaLMqwY+q3F8+yDcefbXr" crossorigin="anonymous"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/addon/selection/active-line.min.js"
+          integrity="sha384-hcxaXyAtJ30s2NeDu1OHWsQRiHiWuYLTbI596+YFb+f2pFhzO0mDuahZziRPPDxg" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/marked@4.3.0/marked.min.js"
+          integrity="sha384-QsSpx6a0USazT7nK7w8qXDgpSAPhFsb2XtpoLFQ5+X2yFN6hvCKnwEzN8M5FWaJb" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"
+          integrity="sha384-cpW21h6RZv/phavutF+AuVYrr+dA8xD9zs6FwLpaCct6O9ctzYFfFr4dgmgccOTx" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js"
+          integrity="sha384-+VBxd3r6XgURycqtZ117nYw44OOcIax56Z4dCRWbxyPt0Koah1uHoK0o4+/RRE05" crossorigin="anonymous"></script>
 
   <!-- ========================
-       MERMAID.JS (Diagramming)
+       PELE (Mermaid diagram rendering, pele.run)
        ======================== -->
-  <script defer src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/pele@1.13.0/dist/pele.global.js"
+          integrity="sha384-vDPV1LDXGIwjU5/gMUtHbn/WAmwRmOgkQpiq+Rm4d/BPTsdfpIUpvi2xVET6z85W" crossorigin="anonymous"></script>
+
+  <!-- Preview sanitizer -->
+  <script defer src="https://cdn.jsdelivr.net/npm/dompurify@3.0.9/dist/purify.min.js"
+          integrity="sha384-3HPB1XT51W3gGRxAmZ+qbZwRpRlFQL632y8x+adAqCr4Wp3TaWwCLSTAJJKbyWEK" crossorigin="anonymous"></script>
 
   <!-- Highlight.js Library -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"
+          integrity="sha384-g4mRvs7AO0/Ol5LxcGyz4Doe21pVhGNnC3EQw5shw+z+aXDN86HqUdwXWO+Gz2zI" crossorigin="anonymous"></script>
   <script>
     hljs.configure({ languages: ["r", "python", "javascript", "bash", "xml", "markdown"] });
   </script>
+
+  <!-- Local spellcheck engine (Typo.js, BSD-3-Clause) and en_US dictionary -->
+  <script src="spellcheck/en_US-data.js"></script>
+  <script src="spellcheck/typo.js"></script>
 
   <!-- Main Application Script -->
   <script src="script.js"></script>

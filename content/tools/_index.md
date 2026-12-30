@@ -159,7 +159,7 @@ A collection of interactive tools I've built and the essential software I use da
   <!-- App 3 -->
   <a href="/projects/mermaid/index.html" target="_blank" class="app-card">
     <img src="/projects/mermaid/mermaid.svg" alt="Mermaid Diagram" class="app-icon" />
-    <div class="app-title">Mermaid Diagram Studio</div>
+    <div class="app-title">Diagram Studio</div>
     <div class="app-description">Live editor for Mermaid flowcharts, sequence diagrams, and Gantt charts.</div>
   </a>
 

@@ -415,24 +415,80 @@
     }
 
     /* Featured event callout in the Updates & Activities sidebar */
+    @property --se-angle {
+      syntax: "<angle>";
+      initial-value: 0deg;
+      inherits: false;
+    }
     .sidebar-event {
       --se-accent: #b45309;
-      --se-soft: rgba(180, 83, 9, 0.08);
+      --se-glow: rgba(180, 83, 9, 0.65);
+      position: relative;
+      isolation: isolate;
       margin: 1rem 0 1.25rem;
       padding: 0.85rem 0.95rem;
       border: 1px solid var(--border);
-      border-left: 3px solid var(--se-accent);
       border-radius: var(--radius);
-      background: linear-gradient(135deg, var(--se-soft), transparent 70%), var(--code-bg);
-      transition: border-color 0.2s ease;
+      background: var(--entry);
     }
-    .sidebar-event:hover {
-      border-color: var(--se-accent);
+    /* Rotating luminous border ring */
+    .sidebar-event::before,
+    .sidebar-event::after {
+      content: "";
+      position: absolute;
+      inset: -1px;
+      border-radius: inherit;
+      padding: 2px;
+      background: conic-gradient(
+        from var(--se-angle),
+        transparent 0deg,
+        var(--se-glow) 45deg,
+        var(--se-accent) 90deg,
+        var(--se-glow) 135deg,
+        transparent 180deg,
+        transparent 360deg
+      );
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+    .sidebar-event::before {
+      z-index: 2;
+      animation: se-spin 8s linear infinite;
+    }
+    /* Soft glow spilling around the periphery */
+    .sidebar-event::after {
+      inset: -2px;
+      padding: 3px;
+      filter: blur(6px);
+      opacity: 0.7;
+      z-index: -1;
+      animation: se-spin 8s linear infinite, se-breathe 8s ease-in-out infinite;
+    }
+    .sidebar-event:hover::after {
+      opacity: 1;
+    }
+    @keyframes se-spin {
+      to {
+        --se-angle: 360deg;
+      }
+    }
+    @keyframes se-breathe {
+      0%, 100% { opacity: 0.55; }
+      50% { opacity: 0.95; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .sidebar-event::before,
+      .sidebar-event::after {
+        animation: none;
+      }
     }
     body.dark .sidebar-event,
     html[data-theme="dark"] .sidebar-event {
       --se-accent: #fbbf24;
-      --se-soft: rgba(251, 191, 36, 0.10);
+      --se-glow: rgba(251, 191, 36, 0.7);
     }
     .sidebar-event-kicker {
       display: block;

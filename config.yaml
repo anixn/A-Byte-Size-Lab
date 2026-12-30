@@ -96,7 +96,7 @@ languages:
           weight: 64
         - identifier: mermaid-diagram-studio
           parent: tools
-          name: Mermaid Diagram Studio
+          name: Diagram Studio
           url: /projects/mermaid/index.html
           weight: 65
         - identifier: pomodoro-writer
@@ -106,7 +106,7 @@ languages:
           weight: 66
         - identifier: tdtb
           parent: tools
-          name: TDTB — To do, Time Blocked
+          name: TDTB - Timeblock
           url: /projects/tdtb/index.html
           weight: 67
         - identifier: activities
