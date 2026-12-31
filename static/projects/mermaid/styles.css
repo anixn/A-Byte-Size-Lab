@@ -169,13 +169,11 @@ button svg {
   display: block;
 }
 
-.show-preview-btn {
-  display: none;
-  flex: 0 0 auto;
+.help-group {
   margin-left: auto;
 }
-.grid.preview-collapsed .show-preview-btn {
-  display: inline-flex;
+.toggle-preview-btn {
+  flex: 0 0 auto;
 }
 
 .diagram-meta {
@@ -278,19 +276,46 @@ select:focus-visible,
   opacity: 0.7;
 }
 .theme-preview {
+  position: relative;
   display: inline-block;
-  width: 18px;
-  height: 14px;
+  width: 24px;
+  height: 17px;
   flex: none;
-  border: 1px solid rgba(0, 0, 0, 0.25);
-  border-radius: 3px;
-  background: linear-gradient(
-    135deg,
-    var(--sw-bg) 0 40%,
-    var(--sw-surface) 40% 65%,
-    var(--sw-accent) 65% 82%,
-    var(--sw-line) 82%
+  overflow: hidden;
+  border: 1px solid var(--sw-border, #8a8a8a);
+  border-radius: 4px;
+  background-color: var(--sw-bg, #ffffff);
+  background-image: linear-gradient(
+    var(--sw-line, #1f1f1f),
+    var(--sw-line, #1f1f1f)
   );
+  background-repeat: no-repeat;
+  background-position: 55% 50%;
+  background-size: 9px 1px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12),
+    0 1px 2px rgba(0, 0, 0, 0.25);
+}
+.theme-preview::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 8px;
+  height: 5px;
+  border: 1px solid var(--sw-accent, #5b7bd5);
+  border-radius: 2px;
+  background: var(--sw-surface, #f3f3f3);
+}
+.theme-preview::after {
+  content: "";
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 8px;
+  height: 5px;
+  border-radius: 2px;
+  background: var(--sw-accent, #5b7bd5);
+  box-shadow: 0 0 0 1px var(--sw-line, #1f1f1f);
 }
 .dropdown-menu {
   position: fixed;
@@ -337,10 +362,51 @@ button.theme-option[aria-selected="true"] {
   border-color: var(--accent);
   color: var(--accent);
 }
-.theme-option .theme-preview {
-  width: 20px;
-  height: 16px;
+button.theme-option[aria-selected="true"]::after {
+  content: "✓";
+  margin-left: auto;
+  color: var(--accent);
+  font-size: 0.7rem;
 }
+.theme-option .theme-preview {
+  width: 26px;
+  height: 18px;
+}
+.theme-option .theme-preview::before,
+.theme-option .theme-preview::after {
+  width: 9px;
+  height: 5px;
+}
+/* Export cluster: scale + segmented formats + primary copy action. */
+.tool-group.export-group {
+  margin-left: 0.4rem;
+  padding: 2px 4px;
+  border-radius: 5px;
+  background: rgba(255, 215, 0, 0.055);
+  box-shadow: inset 0 0 0 1px rgba(255, 215, 0, 0.16);
+}
+.tool-group.export-group::before {
+  display: none;
+}
+.export-formats {
+  display: flex;
+  align-items: center;
+}
+.export-formats button {
+  border-radius: 0;
+}
+.export-formats button:first-child {
+  border-radius: 4px 0 0 4px;
+}
+.export-formats button:last-child {
+  margin-left: -1px;
+  border-radius: 0 4px 4px 0;
+}
+.export-formats button:hover {
+  position: relative;
+  z-index: 1;
+}
+
 .template-menu {
   min-width: 148px;
   max-height: min(72vh, 440px);
@@ -465,6 +531,10 @@ body.is-resizing {
 .CodeMirror-focused .CodeMirror-selected {
   background: rgba(255, 215, 0, 0.22) !important;
 }
+.cm-color-preview {
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
 
 /* CodeMirror find & replace dialog */
 .CodeMirror-dialog {
@@ -571,17 +641,33 @@ body.is-resizing {
   color: #58a6ff;
 }
 
-/* Preview pane */
+/* Preview pane: pan/zoom canvas */
 #preview {
+  position: relative;
   flex: 1 1 0;
   min-height: 0;
   min-width: 0;
-  overflow: auto;
+  overflow: hidden;
   padding: 6px;
   background: var(--bg);
   display: flex;
   align-items: flex-start;
   justify-content: flex-start;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#preview.is-panning {
+  cursor: grabbing;
+}
+.zoom-level {
+  flex: 0 0 auto;
+  min-width: 30px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.66rem;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Checkerboard shows through when transparent background is enabled. */
@@ -599,13 +685,14 @@ body.is-resizing {
   background-position: 0 0, 0 6px, 6px -6px, -6px 0;
 }
 
-/* Natural size, centered with auto margins (keeps oversized diagrams
-   scrollable from the top-left instead of clipping them). */
+/* Natural size, centered with auto margins; zoom/pan applied with transform. */
 #preview svg {
   display: block;
   flex: none;
   max-width: none;
   margin: auto;
+  transform-origin: center center;
+  will-change: transform;
 }
 
 /* Fit mode: scale the diagram to use the whole preview pane. */
@@ -641,6 +728,166 @@ body.is-resizing {
 }
 .preview-section.is-fullscreen #preview {
   padding: 10px;
+}
+
+/* VS Code-style inline colour picker */
+.color-popup {
+  position: fixed;
+  z-index: 3500;
+  width: 208px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.color-popup[hidden] {
+  display: none;
+}
+.color-popup-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.color-popup input[type="color"] {
+  width: 32px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+.color-popup input[type="text"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 22px;
+  padding: 0 5px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  outline: none;
+}
+.color-popup input[type="text"]:focus {
+  border-color: var(--accent);
+}
+.color-popup-palette {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.color-palette-section {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.color-palette-section + .color-palette-section {
+  padding-top: 5px;
+  border-top: 1px solid var(--border);
+}
+.color-palette-label {
+  color: var(--text-muted);
+  font-size: 0.58rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.color-palette-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 3px;
+}
+button.color-palette-swatch {
+  width: 100%;
+  height: 17px;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--swatch-color, transparent);
+  cursor: pointer;
+}
+button.color-palette-swatch:hover {
+  background: var(--swatch-color, transparent);
+  border-color: var(--accent);
+}
+button.color-palette-swatch.is-current {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* Keyboard shortcuts dialog */
+.shortcuts-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 4000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.55);
+}
+.shortcuts-overlay[hidden] {
+  display: none;
+}
+.shortcuts-card {
+  width: min(360px, 100%);
+  max-height: 80vh;
+  overflow-y: auto;
+  padding: 0.65rem 0.75rem 0.75rem;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+.shortcuts-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.45rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--border);
+}
+.shortcuts-header h2 {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-light);
+}
+.shortcuts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+.shortcut-keys {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.15rem;
+  color: var(--text);
+  white-space: nowrap;
+}
+.shortcut-keys kbd {
+  padding: 0.02rem 0.28rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  font-family: var(--mono);
+  font-size: 0.64rem;
+  color: var(--text-light);
 }
 
 /* Very small footer */
@@ -713,13 +960,22 @@ body.is-resizing {
     font-size: 0.67rem;
   }
   .site-footer {
+    flex-wrap: nowrap;
     justify-content: center;
     padding: 0.1rem 0.35rem;
     text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
   }
   .site-footer .footer-left {
+    flex-wrap: nowrap;
     justify-content: center;
+    gap: 0 0.45rem;
+    min-width: 0;
+    overflow: hidden;
   }
+  .site-footer .footer-sep,
+  .site-footer .footer-left a:nth-of-type(n + 3),
   .site-footer .footer-right {
     display: none;
   }

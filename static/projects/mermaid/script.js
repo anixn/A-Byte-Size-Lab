@@ -108,6 +108,45 @@
       Export
     Import
       MMD`,
+    styled: `flowchart TD
+  A([Start]) --> B{Decision}
+  B -->|Yes| C[Action 1]
+  B -->|No| D[Action 2]
+  C --> E([Done])
+  D --> E
+  classDef start fill:#e0f2fe,stroke:#0284c7,stroke-width:2px,color:#0c4a6e
+  classDef decision fill:#fef3c7,stroke:#d97706,stroke-width:2px,color:#78350f
+  classDef action fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#14532d
+  classDef done fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#4c1d95
+  class A start
+  class B decision
+  class C,D action
+  class E done`,
+    themedOcean: `flowchart LR
+  A[Idea] --> B{Validate}
+  B -->|Yes| C[Build]
+  B -->|No| D[Revise]
+  C --> E([Ship])
+  D --> B
+  classDef base fill:#e6f4fa,stroke:#0f7ea8,stroke-width:2px,color:#102a3a
+  classDef accent fill:#0f7ea8,stroke:#0b5f7e,stroke-width:2px,color:#ffffff
+  classDef good fill:#d1fae5,stroke:#059669,stroke-width:2px,color:#064e3b
+  class A,B,D base
+  class C accent
+  class E good
+  style B fill:#cfeaf7,stroke:#1c5d7a,color:#102a3a,stroke-width:2px`,
+    themedSunset: `flowchart TD
+  A([Start]) --> B{Ready?}
+  B -->|Yes| C[Build]
+  B -->|No| D[Plan]
+  C --> E([Launch])
+  D --> B
+  classDef warm fill:#ffeadb,stroke:#e05a2b,stroke-width:2px,color:#3a1f1f
+  classDef deep fill:#e05a2b,stroke:#a63a17,stroke-width:2px,color:#fffaf5
+  classDef gold fill:#f7c873,stroke:#c98a1b,stroke-width:2px,color:#3a1f1f
+  class A,D warm
+  class B gold
+  class C,E deep`,
   };
 
   const TEMPLATE_LABELS = {
@@ -123,7 +162,20 @@
     quadrant: "Quadrant",
     timeline: "Timeline",
     mindmap: "Mindmap",
+    styled: "Styled flowchart",
+    themedOcean: "Ocean themed",
+    themedSunset: "Sunset themed",
   };
+
+  const TEMPLATE_THEME = {
+    themedOcean: "ocean",
+    themedSunset: "sunset",
+  };
+
+  const COLOR_PATTERN =
+    /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})\b|rgba?\(\s*[\d.]+\s*[, ]\s*[\d.]+\s*[, ]\s*[\d.]+(?:\s*[,/]\s*[\d.]+%?)?\s*\)|hsla?\(\s*[\d.]+\s*[, ]\s*[\d.]+%\s*[, ]\s*[\d.]+%(?:\s*[,/]\s*[\d.]+%?)?\s*\)/g;
+  const ZOOM_MIN = 0.25;
+  const ZOOM_MAX = 6;
 
   // Colour presets, applied as Pele's --pele-* CSS variables and baked into
   // the exported SVG/PNG so the files are self-contained.
@@ -360,9 +412,17 @@
   const transparentBtn = document.getElementById("transparent-btn");
   const fitBtn = document.getElementById("fit-btn");
   const fullscreenBtn = document.getElementById("fullscreen-btn");
-  const collapseBtn = document.getElementById("collapse-btn");
-  const showPreviewBtn = document.getElementById("show-preview-btn");
+  const togglePreviewBtn = document.getElementById("toggle-preview-btn");
   const copyPngBtn = document.getElementById("copy-png-btn");
+  const zoomLevel = document.getElementById("zoom-level");
+  const resetZoomBtn = document.getElementById("reset-zoom-btn");
+  const helpBtn = document.getElementById("help-btn");
+  const shortcutsModal = document.getElementById("shortcuts-modal");
+  const closeShortcutsBtn = document.getElementById("close-shortcuts-btn");
+  const colorPopup = document.getElementById("color-popup");
+  const colorPopupNative = document.getElementById("color-popup-native");
+  const colorPopupText = document.getElementById("color-popup-text");
+  const colorPopupPalette = document.getElementById("color-popup-palette");
   const splitter = document.getElementById("splitter");
   const workspace = document.getElementById("workspace");
   const stackedQuery = window.matchMedia("(max-width: 900px)");
@@ -382,6 +442,18 @@
   let copyTimer = null;
   let errorLine = null;
   let openDropdownState = null;
+  let zoom = 1;
+  let panX = 0;
+  let panY = 0;
+  let panPointerId = null;
+  let panStartX = 0;
+  let panStartY = 0;
+  let panOriginX = 0;
+  let panOriginY = 0;
+  let colorMarks = [];
+  let colorRanges = [];
+  let colorPaintFrame = null;
+  let activeColorEdit = null;
   let splitWide = clamp(
     Number.parseFloat(storage.get("split")) || 0.5,
     MIN_SPLIT,
@@ -456,6 +528,326 @@
   if (savedSource !== null) {
     editor.setValue(savedSource);
   }
+
+  // Inline colour previews for hex / rgb / hsl values in style blocks.
+  const colorCanvas = document.createElement("canvas");
+  colorCanvas.width = 1;
+  colorCanvas.height = 1;
+  const colorCtx = colorCanvas.getContext("2d", {
+    willReadFrequently: true,
+  });
+
+  function isDarkColor(value) {
+    if (!colorCtx) return false;
+    try {
+      colorCtx.clearRect(0, 0, 1, 1);
+      colorCtx.fillStyle = "#000000";
+      colorCtx.fillStyle = value;
+      colorCtx.fillRect(0, 0, 1, 1);
+      const data = colorCtx.getImageData(0, 0, 1, 1).data;
+      return data[0] * 0.299 + data[1] * 0.587 + data[2] * 0.114 < 140;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function paintColorPreviewNodes() {
+    colorPaintFrame = null;
+    const nodes = editor
+      .getWrapperElement()
+      .querySelectorAll(".cm-color-preview");
+    nodes.forEach((node) => {
+      const value = node.textContent.trim();
+      if (!value || node.dataset.previewColor === value) return;
+      node.dataset.previewColor = value;
+      node.style.backgroundColor = value;
+      node.style.color = isDarkColor(value) ? "#ffffff" : "#111111";
+    });
+  }
+
+  function scheduleColorPreviewPaint() {
+    if (colorPaintFrame !== null) return;
+    colorPaintFrame = window.requestAnimationFrame(paintColorPreviewNodes);
+  }
+
+  function updateColorPreviews() {
+    colorMarks.forEach((mark) => mark.clear());
+    colorMarks = [];
+    colorRanges = [];
+    const lines = editor.getValue().split("\n");
+    lines.forEach((line, lineIndex) => {
+      COLOR_PATTERN.lastIndex = 0;
+      let match = COLOR_PATTERN.exec(line);
+      while (match) {
+        const from = { line: lineIndex, ch: match.index };
+        const to = {
+          line: lineIndex,
+          ch: match.index + match[0].length,
+        };
+        colorMarks.push(
+          editor.markText(from, to, {
+            className: "cm-color-preview",
+            inclusive: false,
+          })
+        );
+        colorRanges.push({
+          line: lineIndex,
+          from: match.index,
+          to: match.index + match[0].length,
+          value: match[0],
+        });
+        match = COLOR_PATTERN.exec(line);
+      }
+    });
+    scheduleColorPreviewPaint();
+  }
+
+  function normalizeColor(value) {
+    if (!value) return null;
+    if (
+      window.CSS &&
+      typeof window.CSS.supports === "function" &&
+      !window.CSS.supports("color", value)
+    ) {
+      return null;
+    }
+    if (!colorCtx) return null;
+    try {
+      colorCtx.clearRect(0, 0, 1, 1);
+      colorCtx.fillStyle = "#000000";
+      colorCtx.fillStyle = value;
+      colorCtx.fillRect(0, 0, 1, 1);
+      const data = colorCtx.getImageData(0, 0, 1, 1).data;
+      const r = data[0];
+      const g = data[1];
+      const b = data[2];
+      const hex =
+        "#" +
+        [r, g, b]
+          .map((channel) => channel.toString(16).padStart(2, "0"))
+          .join("");
+      return { r, g, b, hex };
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function formatPickedColor(r, g, b) {
+    const toHex = (channel) => channel.toString(16).padStart(2, "0");
+    return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+  }
+
+  function findColorRangeAt(line, ch) {
+    return (
+      colorRanges.find(
+        (range) => range.line === line && ch >= range.from && ch <= range.to
+      ) || null
+    );
+  }
+
+  function renderColorPalette() {
+    const theme = getTheme(activeTheme);
+    const sections = [
+      {
+        label: "Theme",
+        colors: [
+          theme.accent,
+          theme.critical,
+          theme.series[0],
+          theme.series[1],
+          theme.series[2],
+          theme.series[3],
+          theme.series[4],
+          theme.series[5],
+        ],
+      },
+      {
+        label: "Colors",
+        colors: [
+          // Neutrals
+          "#ffffff",
+          "#f8fafc",
+          "#e2e8f0",
+          "#cbd5e1",
+          "#94a3b8",
+          "#64748b",
+          "#334155",
+          "#0f172a",
+          // Reds → oranges
+          "#fecaca",
+          "#f87171",
+          "#ef4444",
+          "#dc2626",
+          "#b91c1c",
+          "#fb923c",
+          "#f97316",
+          "#f59e0b",
+          // Yellows → greens → teals
+          "#fde68a",
+          "#facc15",
+          "#a3e635",
+          "#4ade80",
+          "#22c55e",
+          "#16a34a",
+          "#2dd4bf",
+          "#14b8a6",
+          // Cyans → blues → indigos
+          "#67e8f9",
+          "#06b6d4",
+          "#0ea5e9",
+          "#3b82f6",
+          "#2563eb",
+          "#1d4ed8",
+          "#6366f1",
+          "#4f46e5",
+          // Purples → pinks
+          "#c4b5fd",
+          "#a855f7",
+          "#9333ea",
+          "#d946ef",
+          "#ec4899",
+          "#f43f5e",
+          "#e11d48",
+          "#881337",
+        ],
+      },
+    ];
+
+    colorPopupPalette.replaceChildren();
+    sections.forEach((section) => {
+      const wrap = document.createElement("div");
+      wrap.className = "color-palette-section";
+
+      const label = document.createElement("span");
+      label.className = "color-palette-label";
+      label.textContent = section.label;
+
+      const grid = document.createElement("div");
+      grid.className = "color-palette-grid";
+
+      section.colors.forEach((color) => {
+        const parsed = normalizeColor(color);
+        if (!parsed) return;
+        const swatch = document.createElement("button");
+        swatch.type = "button";
+        swatch.className = "color-palette-swatch";
+        swatch.dataset.color = parsed.hex;
+        swatch.style.setProperty("--swatch-color", parsed.hex);
+        swatch.title = parsed.hex;
+        swatch.setAttribute("aria-label", `Use ${parsed.hex}`);
+        swatch.addEventListener("click", () => {
+          colorPopupNative.value = parsed.hex;
+          updateActiveColor(parsed.r, parsed.g, parsed.b);
+        });
+        grid.appendChild(swatch);
+      });
+
+      wrap.append(label, grid);
+      colorPopupPalette.appendChild(wrap);
+    });
+    updatePaletteSelection();
+  }
+
+  function updatePaletteSelection() {
+    if (colorPopup.hidden) return;
+    let currentHex = null;
+    if (activeColorEdit) {
+      const parsed = normalizeColor(activeColorEdit.value);
+      currentHex = parsed ? parsed.hex.toLowerCase() : null;
+    }
+    colorPopupPalette
+      .querySelectorAll(".color-palette-swatch")
+      .forEach((swatch) => {
+        swatch.classList.toggle(
+          "is-current",
+          currentHex !== null && swatch.dataset.color === currentHex
+        );
+      });
+  }
+
+  function replaceActiveColor(value) {
+    if (!activeColorEdit || value === activeColorEdit.value) return;
+    const lineText = editor.getLine(activeColorEdit.line);
+    if (
+      !lineText ||
+      activeColorEdit.from > lineText.length ||
+      activeColorEdit.to > lineText.length
+    ) {
+      return;
+    }
+    editor.replaceRange(
+      value,
+      { line: activeColorEdit.line, ch: activeColorEdit.from },
+      { line: activeColorEdit.line, ch: activeColorEdit.to }
+    );
+    activeColorEdit.to = activeColorEdit.from + value.length;
+    activeColorEdit.value = value;
+    colorPopupText.value = value;
+    updatePaletteSelection();
+  }
+
+  function updateActiveColor(r, g, b) {
+    replaceActiveColor(formatPickedColor(r, g, b));
+  }
+
+  function openColorPopup(range, rect) {
+    const parsed = normalizeColor(range.value);
+    if (!parsed) return;
+    closeDropdowns();
+    activeColorEdit = {
+      line: range.line,
+      from: range.from,
+      to: range.to,
+      value: range.value,
+    };
+    colorPopupNative.value = parsed.hex;
+    colorPopupText.value = parsed.hex;
+    colorPopup.hidden = false;
+    renderColorPalette();
+    const popupRect = colorPopup.getBoundingClientRect();
+    let left = rect.left;
+    let top = rect.bottom + 6;
+    if (left + popupRect.width > window.innerWidth - 8) {
+      left = window.innerWidth - popupRect.width - 8;
+    }
+    if (top + popupRect.height > window.innerHeight - 8) {
+      top = rect.top - popupRect.height - 6;
+    }
+    colorPopup.style.left = `${Math.max(8, Math.round(left))}px`;
+    colorPopup.style.top = `${Math.max(8, Math.round(top))}px`;
+  }
+
+  function closeColorPopup() {
+    if (colorPopup.hidden) return;
+    colorPopup.hidden = true;
+    activeColorEdit = null;
+  }
+
+  editor.on("changes", updateColorPreviews);
+  editor.on("update", scheduleColorPreviewPaint);
+  updateColorPreviews();
+
+  editor.getWrapperElement().addEventListener("click", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const colorNode = target.closest(".cm-color-preview");
+    if (!colorNode) return;
+    const coords = editor.coordsChar({
+      left: event.clientX,
+      top: event.clientY,
+    });
+    let range = findColorRangeAt(coords.line, coords.ch);
+    if (!range) {
+      const text = colorNode.textContent.trim();
+      range = colorRanges.find(
+        (item) => item.line === coords.line && item.value === text
+      );
+    }
+    if (!range) return;
+    event.preventDefault();
+    event.stopPropagation();
+    openColorPopup(range, colorNode.getBoundingClientRect());
+  });
 
   // Restore saved scale, font size and padding choices.
   const savedScale = storage.get("scale");
@@ -732,10 +1124,29 @@
 
   function updateMeta() {
     if (!current) return;
-    const percent = fitEnabled
-      ? Math.max(1, Math.round(fitScale() * 100))
-      : 100;
-    meta.textContent = `${current.type} · ${current.width} × ${current.height} px · ${percent}%`;
+    meta.textContent = `${current.type} · ${current.width} × ${current.height} px`;
+  }
+
+  function applyPreviewTransform() {
+    const svg = preview.querySelector("svg");
+    if (svg) {
+      svg.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+    }
+    if (zoomLevel) {
+      zoomLevel.textContent = `${Math.round(zoom * 100)}%`;
+    }
+  }
+
+  function setZoom(value) {
+    zoom = clamp(value, ZOOM_MIN, ZOOM_MAX);
+    applyPreviewTransform();
+  }
+
+  function resetZoom() {
+    zoom = 1;
+    panX = 0;
+    panY = 0;
+    applyPreviewTransform();
   }
 
   // Preview diagram
@@ -786,6 +1197,7 @@
       preview.replaceChildren(svg);
       clearErrorLine();
       preview.classList.toggle("transparent", transparentEnabled);
+      applyPreviewTransform();
       updateMeta();
     } catch (error) {
       if (version !== renderVersion) return;
@@ -840,6 +1252,7 @@
       themeCurrentPreview.style.setProperty("--sw-surface", theme.surface);
       themeCurrentPreview.style.setProperty("--sw-accent", theme.accent);
       themeCurrentPreview.style.setProperty("--sw-line", theme.line);
+      themeCurrentPreview.style.setProperty("--sw-border", theme.border);
     }
     if (themeCurrentName) {
       themeCurrentName.textContent = theme.label || name;
@@ -872,6 +1285,13 @@
       line: lastLine,
       ch: editor.getLine(lastLine).length,
     });
+    const presetTheme = TEMPLATE_THEME[name];
+    if (
+      presetTheme &&
+      Object.prototype.hasOwnProperty.call(THEMES, presetTheme)
+    ) {
+      setTheme(presetTheme, true, false);
+    }
     runPreview();
     editor.focus();
   }
@@ -931,6 +1351,7 @@
       preview.style.setProperty("--sw-surface", theme.surface);
       preview.style.setProperty("--sw-accent", theme.accent);
       preview.style.setProperty("--sw-line", theme.line);
+      preview.style.setProperty("--sw-border", theme.border);
 
       const label = document.createElement("span");
       label.className = "theme-name";
@@ -986,11 +1407,34 @@
   function setCollapsed(enabled, persist) {
     if (enabled && previewFullscreen) setFullscreen(false);
     previewCollapsed = enabled;
-    collapseBtn.setAttribute("aria-pressed", String(enabled));
-    setButtonLabel(collapseBtn, enabled ? "Show" : "Hide");
-    collapseBtn.title = enabled ? "Expand preview" : "Collapse preview";
+    togglePreviewBtn.setAttribute("aria-pressed", String(enabled));
+    togglePreviewBtn.title = enabled ? "Show preview" : "Hide preview";
     if (persist) storage.set("collapsed", enabled ? "on" : "off");
     applySplit();
+  }
+
+  // ----- Shortcuts help -----------------------------------------------------
+
+  function openShortcuts() {
+    closeDropdowns();
+    shortcutsModal.hidden = false;
+    closeShortcutsBtn.focus();
+  }
+
+  function closeShortcuts(restoreFocus) {
+    if (shortcutsModal.hidden) return;
+    shortcutsModal.hidden = true;
+    if (restoreFocus) editor.focus();
+  }
+
+  function isTypingTarget(target) {
+    if (!(target instanceof Element)) return false;
+    if (target.isContentEditable) return true;
+    const tag = target.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+      return true;
+    }
+    return Boolean(target.closest(".CodeMirror"));
   }
 
   // ----- Fit toggle ---------------------------------------------------------
@@ -1297,10 +1741,6 @@
 
   editor.on("change", schedulePreview);
 
-  document
-    .getElementById("preview-btn")
-    .addEventListener("click", runPreview);
-
   document.getElementById("reset-btn").addEventListener("click", () => {
     editor.setValue(DEFAULT_SOURCE);
     runPreview();
@@ -1375,11 +1815,8 @@
   fullscreenBtn.addEventListener("click", () => {
     setFullscreen(!previewFullscreen);
   });
-  collapseBtn.addEventListener("click", () => {
-    setCollapsed(true, true);
-  });
-  showPreviewBtn.addEventListener("click", () => {
-    setCollapsed(false, true);
+  togglePreviewBtn.addEventListener("click", () => {
+    setCollapsed(!previewCollapsed, true);
   });
 
   scaleSelect.addEventListener("change", () => {
@@ -1394,6 +1831,91 @@
     setFit(!fitEnabled, true);
   });
 
+  resetZoomBtn.addEventListener("click", resetZoom);
+
+  preview.addEventListener(
+    "wheel",
+    (event) => {
+      if (!current) return;
+      event.preventDefault();
+      const delta = event.deltaY * (event.deltaMode === 1 ? 16 : 1);
+      setZoom(zoom * Math.exp(-delta * 0.0012));
+    },
+    { passive: false }
+  );
+
+  preview.addEventListener("pointerdown", (event) => {
+    if (!current) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    event.preventDefault();
+    panPointerId = event.pointerId;
+    panStartX = event.clientX;
+    panStartY = event.clientY;
+    panOriginX = panX;
+    panOriginY = panY;
+    preview.classList.add("is-panning");
+    try {
+      preview.setPointerCapture(event.pointerId);
+    } catch (error) {
+      /* ignore */
+    }
+  });
+
+  preview.addEventListener("pointermove", (event) => {
+    if (panPointerId === null || event.pointerId !== panPointerId) return;
+    panX = panOriginX + (event.clientX - panStartX);
+    panY = panOriginY + (event.clientY - panStartY);
+    applyPreviewTransform();
+  });
+
+  function endPan(event) {
+    if (panPointerId === null) return;
+    if (
+      event &&
+      event.pointerId !== undefined &&
+      event.pointerId !== panPointerId
+    ) {
+      return;
+    }
+    try {
+      if (preview.hasPointerCapture(panPointerId)) {
+        preview.releasePointerCapture(panPointerId);
+      }
+    } catch (error) {
+      /* ignore */
+    }
+    panPointerId = null;
+    preview.classList.remove("is-panning");
+  }
+
+  preview.addEventListener("pointerup", endPan);
+  preview.addEventListener("pointercancel", endPan);
+  preview.addEventListener("lostpointercapture", endPan);
+
+  colorPopupNative.addEventListener("input", () => {
+    const parsed = normalizeColor(colorPopupNative.value);
+    if (!parsed) return;
+    replaceActiveColor(parsed.hex);
+  });
+
+  colorPopupText.addEventListener("input", () => {
+    const parsed = normalizeColor(colorPopupText.value.trim());
+    if (!parsed) return;
+    colorPopupNative.value = parsed.hex;
+    replaceActiveColor(parsed.hex);
+  });
+
+  document.addEventListener("click", (event) => {
+    if (colorPopup.hidden) return;
+    if (!colorPopup.contains(event.target)) closeColorPopup();
+  });
+
+  helpBtn.addEventListener("click", openShortcuts);
+  closeShortcutsBtn.addEventListener("click", () => closeShortcuts(true));
+  shortcutsModal.addEventListener("click", (event) => {
+    if (event.target === shortcutsModal) closeShortcuts(true);
+  });
+
   // Ctrl/Cmd+Enter renders from anywhere on the page.
   document.addEventListener("keydown", (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
@@ -1402,8 +1924,25 @@
     } else if (event.altKey && event.key.toLowerCase() === "z") {
       event.preventDefault();
       setWrap(!wrapEnabled, true);
+    } else if (
+      event.key === "?" &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      !isTypingTarget(event.target)
+    ) {
+      event.preventDefault();
+      if (shortcutsModal.hidden) openShortcuts();
+      else closeShortcuts(true);
     } else if (event.key === "Escape") {
-      if (openDropdownState) {
+      if (!colorPopup.hidden) {
+        event.preventDefault();
+        closeColorPopup();
+        editor.focus();
+      } else if (!shortcutsModal.hidden) {
+        event.preventDefault();
+        closeShortcuts(true);
+      } else if (openDropdownState) {
         event.preventDefault();
         closeDropdowns();
       } else if (previewFullscreen) {
@@ -1419,6 +1958,7 @@
 
   window.addEventListener("resize", () => {
     closeDropdowns();
+    closeColorPopup();
     if (typeof editor.refresh === "function") editor.refresh();
     updateMeta();
   });
@@ -1426,6 +1966,9 @@
   window.addEventListener(
     "scroll",
     (event) => {
+      if (!colorPopup.hidden && !colorPopup.contains(event.target)) {
+        closeColorPopup();
+      }
       if (
         openDropdownState &&
         openDropdownState.menu.contains(event.target)

@@ -118,7 +118,7 @@
               <h1>Diagram Studio</h1>
             </div>
 
-            <div class="tool-group" aria-label="Create or load">
+            <div class="tool-group" aria-label="Source">
               <div class="dropdown template-picker" id="template-picker">
                 <button
                   id="template-toggle"
@@ -177,9 +177,49 @@
                 accept=".mmd,.mermaid,.txt,text/plain"
                 hidden
               />
+              <button
+                id="reset-btn"
+                type="button"
+                class="secondary icon-btn"
+                aria-label="Reset example diagram"
+                title="Restore the example diagram"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                  <path d="M3 3v5h5" />
+                </svg>
+              </button>
             </div>
 
             <div class="tool-group" aria-label="Edit">
+              <button
+                id="find-btn"
+                type="button"
+                class="secondary icon-btn"
+                aria-label="Find and replace"
+                title="Find and replace (Ctrl+F / Ctrl+H)"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m21 21-4.3-4.3" />
+                </svg>
+              </button>
               <button
                 id="wrap-btn"
                 type="button"
@@ -203,68 +243,29 @@
                   <path d="M3 18h7" />
                 </svg>
               </button>
-              <button
-                id="find-btn"
-                type="button"
-                class="secondary icon-btn"
-                aria-label="Find and replace"
-                title="Find and replace (Ctrl+F / Ctrl+H)"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <circle cx="11" cy="11" r="7" />
-                  <path d="m21 21-4.3-4.3" />
-                </svg>
-              </button>
               <label class="sr-only" for="font-size-select"
                 >Editor font size</label
               >
               <select id="font-size-select" title="Editor font size">
-                <option value="10">10</option>
-                <option value="11">11</option>
-                <option value="12">12</option>
-                <option value="13" selected>13</option>
-                <option value="14">14</option>
-                <option value="15">15</option>
-                <option value="16">16</option>
-                <option value="18">18</option>
-                <option value="20">20</option>
+                <option value="10">10px</option>
+                <option value="11">11px</option>
+                <option value="12">12px</option>
+                <option value="13" selected>13px</option>
+                <option value="14">14px</option>
+                <option value="15">15px</option>
+                <option value="16">16px</option>
+                <option value="18">18px</option>
+                <option value="20">20px</option>
               </select>
             </div>
 
-            <div class="tool-group" aria-label="Run">
+            <div class="tool-group help-group" aria-label="Help">
               <button
-                id="preview-btn"
-                type="button"
-                class="with-icon"
-                title="Render diagram (Ctrl+Enter)"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="m6 3 14 9-14 9V3z" />
-                </svg>
-                <span class="btn-label">Preview</span>
-              </button>
-              <button
-                id="reset-btn"
+                id="help-btn"
                 type="button"
                 class="secondary icon-btn"
-                aria-label="Reset example diagram"
-                title="Restore the example diagram"
+                aria-label="Keyboard shortcuts"
+                title="Keyboard shortcuts (?)"
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -275,17 +276,19 @@
                   stroke-linejoin="round"
                   aria-hidden="true"
                 >
-                  <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-                  <path d="M3 3v5h5" />
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.4-3 4" />
+                  <path d="M12 17h.01" />
                 </svg>
               </button>
             </div>
 
             <button
-              id="show-preview-btn"
+              id="toggle-preview-btn"
               type="button"
-              class="secondary with-icon show-preview-btn"
-              title="Show preview"
+              class="secondary with-icon toggle-preview-btn"
+              aria-pressed="false"
+              title="Hide preview"
             >
               <svg
                 viewBox="0 0 24 24"
@@ -299,7 +302,7 @@
                 <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
                 <circle cx="12" cy="12" r="3" />
               </svg>
-              <span class="btn-label">Show Preview</span>
+              <span class="btn-label">Toggle Preview</span>
             </button>
           </div>
 
@@ -431,6 +434,21 @@ D --> E</textarea>
                   <path d="M16 21v-3a2 2 0 0 1 2-2h3" />
                 </svg>
               </button>
+              <span
+                id="zoom-level"
+                class="zoom-level"
+                aria-live="polite"
+                title="Preview zoom (mouse wheel)"
+                >100%</span
+              >
+              <button
+                id="reset-zoom-btn"
+                type="button"
+                class="secondary"
+                title="Reset zoom and pan"
+              >
+                1:1
+              </button>
               <button
                 id="fullscreen-btn"
                 type="button"
@@ -454,32 +472,9 @@ D --> E</textarea>
                 </svg>
                 <span class="btn-label">Full</span>
               </button>
-              <button
-                id="collapse-btn"
-                type="button"
-                class="secondary with-icon"
-                aria-pressed="false"
-                title="Collapse preview"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M3 3l18 18" />
-                  <path d="M10.6 10.6a3 3 0 0 0 4.2 4.2" />
-                  <path d="M9.9 5.2A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a17.8 17.8 0 0 1-3.2 4.2" />
-                  <path d="M6.2 6.2A17.5 17.5 0 0 0 2 12s3.5 7 10 7a10 10 0 0 0 4.1-.8" />
-                </svg>
-                <span class="btn-label">Hide</span>
-              </button>
             </div>
 
-            <div class="tool-group" aria-label="Export">
+            <div class="tool-group export-group" aria-label="Export">
               <label class="sr-only" for="res-factor-select">PNG scale</label>
               <select id="res-factor-select" title="PNG export scale">
                 <option value="1">1x</option>
@@ -489,12 +484,24 @@ D --> E</textarea>
                 <option value="5">5x</option>
                 <option value="6">6x</option>
               </select>
-              <button id="export-svg-btn" type="button" title="Export SVG">
-                SVG
-              </button>
-              <button id="export-png-btn" type="button" title="Export PNG">
-                PNG
-              </button>
+              <div class="export-formats" role="group" aria-label="Export format">
+                <button
+                  id="export-svg-btn"
+                  type="button"
+                  class="secondary"
+                  title="Export SVG"
+                >
+                  SVG
+                </button>
+                <button
+                  id="export-png-btn"
+                  type="button"
+                  class="secondary"
+                  title="Export PNG"
+                >
+                  PNG
+                </button>
+              </div>
               <button
                 id="copy-png-btn"
                 type="button"
@@ -537,10 +544,10 @@ D --> E</textarea>
           >
           <span class="footer-sep">·</span>
           <a
-            href="https://mermaid.js.org/syntax/flowchart.html"
+            href="https://pele.run/api"
             target="_blank"
             rel="noopener"
-            >Mermaid Docs</a
+            >Pele Docs</a
           >
           <span class="footer-sep">·</span>
           <a href="https://ankitdeshmukh.com/projects/pomodoro/">Zen Timer</a>
@@ -557,6 +564,100 @@ D --> E</textarea>
           <small>Analytics by Google</small>
         </div>
       </footer>
+    </div>
+
+    <!-- Inline colour picker -->
+    <div class="color-popup" id="color-popup" hidden>
+      <div class="color-popup-row">
+        <input
+          type="color"
+          id="color-popup-native"
+          aria-label="Pick colour"
+        />
+        <input
+          type="text"
+          id="color-popup-text"
+          spellcheck="false"
+          placeholder="#rrggbb"
+          aria-label="Hex colour value"
+        />
+      </div>
+      <div class="color-popup-palette" id="color-popup-palette"></div>
+    </div>
+
+    <!-- Keyboard shortcuts help -->
+    <div class="shortcuts-overlay" id="shortcuts-modal" hidden>
+      <div
+        class="shortcuts-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="shortcuts-title"
+      >
+        <div class="shortcuts-header">
+          <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+          <button
+            id="close-shortcuts-btn"
+            type="button"
+            class="secondary icon-btn"
+            aria-label="Close shortcuts"
+            title="Close (Esc)"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <div class="shortcuts-list">
+          <div class="shortcut-row">
+            <span class="shortcut-keys"><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd></span>
+            <span>Render now</span>
+          </div>
+          <div class="shortcut-row">
+            <span class="shortcut-keys"><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>F</kbd></span>
+            <span>Find</span>
+          </div>
+          <div class="shortcut-row">
+            <span class="shortcut-keys"><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>H</kbd></span>
+            <span>Find and replace</span>
+          </div>
+          <div class="shortcut-row">
+            <span class="shortcut-keys"><kbd>Ctrl</kbd> + <kbd>G</kbd></span>
+            <span>Next / previous match</span>
+          </div>
+          <div class="shortcut-row">
+            <span class="shortcut-keys"><kbd>Alt</kbd> + <kbd>Z</kbd></span>
+            <span>Toggle line wrapping</span>
+          </div>
+          <div class="shortcut-row">
+            <span class="shortcut-keys"><kbd>?</kbd></span>
+            <span>Open this shortcuts panel</span>
+          </div>
+          <div class="shortcut-row">
+            <span class="shortcut-keys"><kbd>Esc</kbd></span>
+            <span>Close dialog / menu / fullscreen</span>
+          </div>
+          <div class="shortcut-row">
+            <span class="shortcut-keys">Click color value</span>
+            <span>Open colour picker</span>
+          </div>
+          <div class="shortcut-row">
+            <span class="shortcut-keys">Mouse wheel</span>
+            <span>Zoom preview</span>
+          </div>
+          <div class="shortcut-row">
+            <span class="shortcut-keys">Drag preview</span>
+            <span>Pan preview</span>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- External JavaScript -->
