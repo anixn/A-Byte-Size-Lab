@@ -13,10 +13,134 @@
   const MIN_SPLIT = 0.2;
   const MAX_SPLIT = 0.8;
 
+  const TEMPLATES = {
+    flowchart: `flowchart TD
+  A[Start] --> B{Decision}
+  B -->|Yes| C[Action 1]
+  B -->|No| D[Action 2]
+  C --> E[End]
+  D --> E`,
+    sequence: `sequenceDiagram
+  participant A as Client
+  participant B as Server
+  A->>B: Request
+  B-->>A: Response`,
+    class: `classDiagram
+  class Animal {
+    +String name
+    +eat()
+  }
+  class Dog {
+    +bark()
+  }
+  Animal <|-- Dog`,
+    er: `erDiagram
+  CUSTOMER ||--o{ ORDER : places
+  ORDER ||--|{ LINE_ITEM : contains
+  CUSTOMER {
+    string name
+    string email
+  }
+  ORDER {
+    int id
+    date created
+  }`,
+    state: `stateDiagram-v2
+  [*] --> Idle
+  Idle --> Running: start
+  Running --> Paused: pause
+  Paused --> Running: resume
+  Running --> [*]: finish`,
+    gantt: `gantt
+  title Project Plan
+  dateFormat YYYY-MM-DD
+  section Planning
+    Research :a1, 2026-01-01, 5d
+    Design :a2, after a1, 4d
+  section Build
+    Develop :b1, after a2, 10d
+    Test :b2, after b1, 5d`,
+    pie: `pie title Project Time
+  "Design" : 30
+  "Development" : 50
+  "Testing" : 20`,
+    gitgraph: `gitGraph
+  commit
+  branch develop
+  checkout develop
+  commit
+  checkout main
+  merge develop
+  commit`,
+    journey: `journey
+  title My working day
+  section Morning
+    Wake up: 3: Me
+    Breakfast: 4: Me
+    Commute: 2: Me
+  section Work
+    Code: 5: Me
+    Meet: 3: Me`,
+    quadrant: `quadrantChart
+  title Reach and engagement
+  x-axis Low Reach --> High Reach
+  y-axis Low Engagement --> High Engagement
+  quadrant-1 Expand
+  quadrant-2 Promote
+  quadrant-3 Re-evaluate
+  quadrant-4 Improve
+  Campaign A: [0.3, 0.6]
+  Campaign B: [0.7, 0.8]
+  Campaign C: [0.5, 0.4]`,
+    timeline: `timeline
+  title Project Milestones
+  2025 : Kickoff
+       : Planning
+  2026 : Build
+       : Launch`,
+    mindmap: `mindmap
+  root((Diagram Studio))
+    Editor
+      Templates
+      Find and Replace
+    Preview
+      Themes
+      Export
+    Import
+      MMD`,
+  };
+
+  const TEMPLATE_LABELS = {
+    flowchart: "Flowchart",
+    sequence: "Sequence",
+    class: "Class",
+    er: "ER diagram",
+    state: "State",
+    gantt: "Gantt",
+    pie: "Pie",
+    gitgraph: "Git graph",
+    journey: "User journey",
+    quadrant: "Quadrant",
+    timeline: "Timeline",
+    mindmap: "Mindmap",
+  };
+
   // Colour presets, applied as Pele's --pele-* CSS variables and baked into
   // the exported SVG/PNG so the files are self-contained.
+  const DEFAULT_SERIES = [
+    "#4c78a8",
+    "#f58518",
+    "#54a24b",
+    "#e45756",
+    "#72b7b2",
+    "#eeca3b",
+    "#b279a2",
+    "#9d755d",
+  ];
+
   const THEMES = {
     neutral: {
+      label: "Neutral",
       bg: "#ffffff",
       fg: "#1f1f1f",
       muted: "#6e6e6e",
@@ -26,18 +150,10 @@
       border: "#8a8a8a",
       accent: "#5b7bd5",
       critical: "#e45756",
-      series: [
-        "#4c78a8",
-        "#f58518",
-        "#54a24b",
-        "#e45756",
-        "#72b7b2",
-        "#eeca3b",
-        "#b279a2",
-        "#9d755d",
-      ],
+      series: DEFAULT_SERIES,
     },
     default: {
+      label: "Default",
       bg: "#ffffff",
       fg: "#333333",
       muted: "#666666",
@@ -47,18 +163,10 @@
       border: "#9370db",
       accent: "#7b68ee",
       critical: "#e45756",
-      series: [
-        "#4c78a8",
-        "#f58518",
-        "#54a24b",
-        "#e45756",
-        "#72b7b2",
-        "#eeca3b",
-        "#b279a2",
-        "#9d755d",
-      ],
+      series: DEFAULT_SERIES,
     },
     forest: {
+      label: "Forest",
       bg: "#ffffff",
       fg: "#22301f",
       muted: "#4a6b4f",
@@ -68,18 +176,10 @@
       border: "#13540c",
       accent: "#2e7d32",
       critical: "#b3261e",
-      series: [
-        "#4c78a8",
-        "#f58518",
-        "#54a24b",
-        "#e45756",
-        "#72b7b2",
-        "#eeca3b",
-        "#b279a2",
-        "#9d755d",
-      ],
+      series: DEFAULT_SERIES,
     },
     dark: {
+      label: "Dark",
       bg: "#14171c",
       fg: "#e6e6e6",
       muted: "#a3aab8",
@@ -98,6 +198,116 @@
         "#f2d06b",
         "#c79ac0",
         "#b99a82",
+      ],
+    },
+    ocean: {
+      label: "Ocean",
+      bg: "#ffffff",
+      fg: "#102a3a",
+      muted: "#4d6b7d",
+      line: "#1c5d7a",
+      surface: "#e6f4fa",
+      surfaceAlt: "#cfeaf7",
+      border: "#6fb3d2",
+      accent: "#0f7ea8",
+      critical: "#d64545",
+      series: [
+        "#0f7ea8",
+        "#f58518",
+        "#54a24b",
+        "#e45756",
+        "#72b7b2",
+        "#eeca3b",
+        "#b279a2",
+        "#9d755d",
+      ],
+    },
+    sunset: {
+      label: "Sunset",
+      bg: "#fffaf5",
+      fg: "#3a1f1f",
+      muted: "#7c5a52",
+      line: "#8a3b2e",
+      surface: "#ffeadb",
+      surfaceAlt: "#ffd9c2",
+      border: "#d98c6a",
+      accent: "#e05a2b",
+      critical: "#c62828",
+      series: [
+        "#e05a2b",
+        "#f2a541",
+        "#d9534f",
+        "#8b5e3c",
+        "#f7c873",
+        "#b56576",
+        "#6d597a",
+        "#355070",
+      ],
+    },
+    mono: {
+      label: "Mono",
+      bg: "#ffffff",
+      fg: "#111111",
+      muted: "#555555",
+      line: "#111111",
+      surface: "#f5f5f5",
+      surfaceAlt: "#ebebeb",
+      border: "#777777",
+      accent: "#333333",
+      critical: "#b00020",
+      series: [
+        "#111111",
+        "#555555",
+        "#888888",
+        "#aaaaaa",
+        "#333333",
+        "#666666",
+        "#999999",
+        "#cccccc",
+      ],
+    },
+    pastel: {
+      label: "Pastel",
+      bg: "#fffdf8",
+      fg: "#3b3450",
+      muted: "#6f6884",
+      line: "#6a5d8c",
+      surface: "#f3ecff",
+      surfaceAlt: "#e8f7f4",
+      border: "#b9a7e0",
+      accent: "#8b6fd6",
+      critical: "#d9534f",
+      series: [
+        "#8b6fd6",
+        "#f49cbb",
+        "#6ec6ca",
+        "#f7c873",
+        "#b8a1e3",
+        "#8fd6b4",
+        "#f2a6a6",
+        "#9bb7e0",
+      ],
+    },
+    midnight: {
+      label: "Midnight",
+      bg: "#0f172a",
+      fg: "#e2e8f0",
+      muted: "#94a3b8",
+      line: "#cbd5e1",
+      surface: "#1e293b",
+      surfaceAlt: "#172033",
+      border: "#475569",
+      accent: "#38bdf8",
+      critical: "#f87171",
+      series: [
+        "#38bdf8",
+        "#a78bfa",
+        "#34d399",
+        "#fbbf24",
+        "#fb7185",
+        "#22d3ee",
+        "#c084fc",
+        "#f472b6",
       ],
     },
   };
@@ -124,18 +334,54 @@
     return Math.min(max, Math.max(min, value));
   }
 
+  function setButtonLabel(button, text) {
+    const label = button.querySelector(".btn-label");
+    if (label) label.textContent = text;
+    else button.textContent = text;
+  }
+
   const preview = document.getElementById("preview");
+  const previewSection = document.querySelector(".preview-section");
   const meta = document.getElementById("diagram-meta");
-  const themeSelect = document.getElementById("theme-select");
+  const themeMenu = document.getElementById("theme-menu");
+  const themeToggle = document.getElementById("theme-toggle");
+  const themeCurrentPreview = document.getElementById("theme-current-preview");
+  const themeCurrentName = document.getElementById("theme-current-name");
+  const templateMenu = document.getElementById("template-menu");
+  const templateToggle = document.getElementById("template-toggle");
+  const themeButtons = [];
   const scaleSelect = document.getElementById("res-factor-select");
+  const fontSizeSelect = document.getElementById("font-size-select");
+  const paddingSelect = document.getElementById("padding-select");
+  const wrapBtn = document.getElementById("wrap-btn");
+  const findBtn = document.getElementById("find-btn");
+  const importBtn = document.getElementById("import-btn");
+  const importFile = document.getElementById("import-file");
+  const transparentBtn = document.getElementById("transparent-btn");
   const fitBtn = document.getElementById("fit-btn");
+  const fullscreenBtn = document.getElementById("fullscreen-btn");
+  const collapseBtn = document.getElementById("collapse-btn");
+  const showPreviewBtn = document.getElementById("show-preview-btn");
+  const copyPngBtn = document.getElementById("copy-png-btn");
   const splitter = document.getElementById("splitter");
   const workspace = document.getElementById("workspace");
   const stackedQuery = window.matchMedia("(max-width: 900px)");
 
   let renderVersion = 0;
   let current = null; // { svg, width, height, background, type }
+  let activeTheme = storage.get("theme") || "neutral";
+  if (!Object.prototype.hasOwnProperty.call(THEMES, activeTheme)) {
+    activeTheme = "neutral";
+  }
+  let wrapEnabled = storage.get("wrap") !== "off";
   let fitEnabled = storage.get("fit") !== "off";
+  let transparentEnabled = storage.get("transparent") === "on";
+  let paddingValue = storage.get("padding") === "4" ? 4 : DIAGRAM_PADDING;
+  let previewFullscreen = false;
+  let previewCollapsed = storage.get("collapsed") === "on";
+  let copyTimer = null;
+  let errorLine = null;
+  let openDropdownState = null;
   let splitWide = clamp(
     Number.parseFloat(storage.get("split")) || 0.5,
     MIN_SPLIT,
@@ -189,12 +435,19 @@
     indentUnit: INDENT.length,
     tabSize: INDENT.length,
     indentWithTabs: false,
-    lineWrapping: false,
+    lineWrapping: wrapEnabled,
     extraKeys: {
       Tab: insertIndent,
       "Shift-Tab": function (cm) {
         cm.indentSelection("subtract");
       },
+      "Ctrl-F": "findPersistent",
+      "Cmd-F": "findPersistent",
+      "Ctrl-H": "replace",
+      "Cmd-Alt-F": "replace",
+      "Ctrl-G": "findNext",
+      "Shift-Ctrl-G": "findPrev",
+      "Shift-Cmd-G": "findPrev",
     },
   });
   editor.setSize("100%", "100%");
@@ -204,11 +457,7 @@
     editor.setValue(savedSource);
   }
 
-  // Restore saved theme and PNG scale choices.
-  const savedTheme = storage.get("theme");
-  if (savedTheme && Object.prototype.hasOwnProperty.call(THEMES, savedTheme)) {
-    themeSelect.value = savedTheme;
-  }
+  // Restore saved scale, font size and padding choices.
   const savedScale = storage.get("scale");
   if (
     savedScale &&
@@ -219,6 +468,17 @@
   ) {
     scaleSelect.value = savedScale;
   }
+  const savedFontSize = storage.get("fontSize");
+  if (
+    savedFontSize &&
+    Array.prototype.some.call(
+      fontSizeSelect.options,
+      (option) => option.value === savedFontSize
+    )
+  ) {
+    fontSizeSelect.value = savedFontSize;
+  }
+  paddingSelect.value = paddingValue === 4 ? "4" : "16";
 
   // ----- Diagram rendering --------------------------------------------------
 
@@ -314,8 +574,8 @@
   //  - convert `rx: var(--_r)` styles into rx/ry attributes so any SVG tool
   //    shows the rounded node corners
   //  - drop data-* bookkeeping attributes
-  //  - add an explicit background rect and integer width/height
-  function prepareSvg(svgString, theme) {
+  //  - add an explicit background rect (unless transparent) and integer size
+  function prepareSvg(svgString, theme, transparent) {
     const doc = new DOMParser().parseFromString(svgString, "image/svg+xml");
     const svg = doc.documentElement;
     if (
@@ -337,6 +597,12 @@
     const rootKept = [];
     rootDeclarations.forEach(([property, value]) => {
       if (!property.startsWith("--")) {
+        if (
+          transparent &&
+          (property === "background" || property === "background-color")
+        ) {
+          return;
+        }
         rootKept.push(`${property}:${resolveValue(value, vars)}`);
       }
     });
@@ -384,11 +650,14 @@
     });
 
     // White (or theme) page background so the preview and exported files match.
-    const background = doc.createElementNS(SVG_NS, "rect");
-    background.setAttribute("width", "100%");
-    background.setAttribute("height", "100%");
-    background.setAttribute("fill", theme.bg);
-    svg.insertBefore(background, svg.firstChild);
+    // When transparent, omit the rect entirely so exports keep real alpha.
+    if (!transparent) {
+      const background = doc.createElementNS(SVG_NS, "rect");
+      background.setAttribute("width", "100%");
+      background.setAttribute("height", "100%");
+      background.setAttribute("fill", theme.bg);
+      svg.insertBefore(background, svg.firstChild);
+    }
 
     const viewBox = readViewBox(svg);
     if (!viewBox) {
@@ -400,12 +669,45 @@
     svg.setAttribute("height", String(height));
     svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
 
-    return { svg, width, height, background: theme.bg };
+    return { svg, width, height, background: transparent ? null : theme.bg };
+  }
+
+  function clearErrorLine() {
+    if (errorLine === null) return;
+    editor.removeLineClass(errorLine, "background", "cm-error-line");
+    editor.removeLineClass(errorLine, "gutter", "cm-error-gutter");
+    errorLine = null;
+  }
+
+  function detectErrorLine(error) {
+    if (error && typeof error.line === "number") return error.line - 1;
+    if (error && typeof error.lineNumber === "number") {
+      return error.lineNumber - 1;
+    }
+    const message = error && error.message ? error.message : String(error);
+    const match =
+      message.match(/\bline\s*[:#]?\s*(\d+)/i) ||
+      message.match(/\((\d+):\d+\)/) ||
+      message.match(/:(\d+):\d+/);
+    if (!match) return null;
+    return Number.parseInt(match[1], 10) - 1;
+  }
+
+  function markErrorLine(error) {
+    clearErrorLine();
+    const index = detectErrorLine(error);
+    if (!Number.isFinite(index) || index < 0 || index >= editor.lineCount()) {
+      return;
+    }
+    errorLine = index;
+    editor.addLineClass(index, "background", "cm-error-line");
+    editor.addLineClass(index, "gutter", "cm-error-gutter");
   }
 
   function showRenderError(error) {
     current = null;
     meta.textContent = "render error";
+    markErrorLine(error);
     const box = document.createElement("pre");
     box.className = "error";
     const message = error && error.message ? error.message : String(error);
@@ -440,7 +742,7 @@
   async function previewDiagram() {
     const version = ++renderVersion;
     const source = editor.getValue();
-    const theme = getTheme(themeSelect.value);
+    const theme = getTheme(activeTheme);
 
     try {
       await waitForFonts();
@@ -459,7 +761,7 @@
         fontFamily: FONT_FAMILY,
         fontFamilyMono: FONT_FAMILY_MONO,
         fontSize: FONT_SIZE,
-        padding: DIAGRAM_PADDING,
+        padding: paddingValue,
         // Default look: rounded nodes (via --pele-radius) and stepped
         // (orthogonal) connectors. Frontmatter/directives in the diagram
         // override these defaults.
@@ -470,7 +772,7 @@
         },
       });
 
-      const prepared = prepareSvg(result.svg, theme);
+      const prepared = prepareSvg(result.svg, theme, transparentEnabled);
       if (version !== renderVersion) return;
 
       const svg = document.importNode(prepared.svg, true);
@@ -482,6 +784,8 @@
         type: result.type || "diagram",
       };
       preview.replaceChildren(svg);
+      clearErrorLine();
+      preview.classList.toggle("transparent", transparentEnabled);
       updateMeta();
     } catch (error) {
       if (version !== renderVersion) return;
@@ -505,6 +809,188 @@
       storage.set("source", editor.getValue());
       previewDiagram();
     }, 250);
+  }
+
+  // ----- Line wrap toggle ---------------------------------------------------
+
+  function setWrap(enabled, persist) {
+    wrapEnabled = enabled;
+    editor.setOption("lineWrapping", enabled);
+    wrapBtn.setAttribute("aria-pressed", String(enabled));
+    if (persist) storage.set("wrap", enabled ? "on" : "off");
+    if (typeof editor.refresh === "function") editor.refresh();
+  }
+
+  // ----- Theme, transparency, font size ------------------------------------
+
+  function setTheme(name, persist, render) {
+    if (!Object.prototype.hasOwnProperty.call(THEMES, name)) {
+      name = "neutral";
+    }
+    activeTheme = name;
+    const theme = THEMES[name];
+    themeButtons.forEach((button) => {
+      button.setAttribute(
+        "aria-selected",
+        String(button.dataset.theme === name)
+      );
+    });
+    if (themeCurrentPreview) {
+      themeCurrentPreview.style.setProperty("--sw-bg", theme.bg);
+      themeCurrentPreview.style.setProperty("--sw-surface", theme.surface);
+      themeCurrentPreview.style.setProperty("--sw-accent", theme.accent);
+      themeCurrentPreview.style.setProperty("--sw-line", theme.line);
+    }
+    if (themeCurrentName) {
+      themeCurrentName.textContent = theme.label || name;
+    }
+    if (persist) storage.set("theme", name);
+    if (render) previewDiagram();
+  }
+
+  function setTransparent(enabled, persist, render) {
+    transparentEnabled = enabled;
+    transparentBtn.setAttribute("aria-pressed", String(enabled));
+    preview.classList.toggle("transparent", enabled);
+    if (persist) storage.set("transparent", enabled ? "on" : "off");
+    if (render) previewDiagram();
+  }
+
+  function setFontSize(value, persist) {
+    const size = clamp(Number.parseInt(value, 10) || 13, 10, 22);
+    fontSizeSelect.value = String(size);
+    editor.getWrapperElement().style.fontSize = `${size}px`;
+    if (persist) storage.set("fontSize", String(size));
+    if (typeof editor.refresh === "function") editor.refresh();
+  }
+
+  function insertTemplate(name) {
+    if (!Object.prototype.hasOwnProperty.call(TEMPLATES, name)) return;
+    editor.setValue(TEMPLATES[name]);
+    const lastLine = editor.lineCount() - 1;
+    editor.setCursor({
+      line: lastLine,
+      ch: editor.getLine(lastLine).length,
+    });
+    runPreview();
+    editor.focus();
+  }
+
+  // ----- Dropdown menus (theme + template previews) ------------------------
+
+  function closeDropdowns() {
+    if (!openDropdownState) return;
+    openDropdownState.menu.hidden = true;
+    openDropdownState.toggle.setAttribute("aria-expanded", "false");
+    openDropdownState = null;
+  }
+
+  function openDropdown(menu, toggle) {
+    closeDropdowns();
+    menu.hidden = false;
+    toggle.setAttribute("aria-expanded", "true");
+    const rect = toggle.getBoundingClientRect();
+    const menuRect = menu.getBoundingClientRect();
+    const left = clamp(
+      rect.left,
+      4,
+      Math.max(4, window.innerWidth - menuRect.width - 4)
+    );
+    const top = Math.min(
+      rect.bottom + 4,
+      Math.max(4, window.innerHeight - menuRect.height - 4)
+    );
+    menu.style.left = `${Math.round(left)}px`;
+    menu.style.top = `${Math.round(top)}px`;
+    openDropdownState = { menu, toggle };
+  }
+
+  function toggleDropdown(menu, toggle) {
+    if (openDropdownState && openDropdownState.menu === menu) {
+      closeDropdowns();
+    } else {
+      openDropdown(menu, toggle);
+    }
+  }
+
+  function buildThemeMenu() {
+    Object.keys(THEMES).forEach((name) => {
+      const theme = THEMES[name];
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "theme-option";
+      button.dataset.theme = name;
+      button.setAttribute("role", "option");
+      button.setAttribute("aria-selected", "false");
+      button.title = `${theme.label} theme`;
+
+      const preview = document.createElement("span");
+      preview.className = "theme-preview";
+      preview.setAttribute("aria-hidden", "true");
+      preview.style.setProperty("--sw-bg", theme.bg);
+      preview.style.setProperty("--sw-surface", theme.surface);
+      preview.style.setProperty("--sw-accent", theme.accent);
+      preview.style.setProperty("--sw-line", theme.line);
+
+      const label = document.createElement("span");
+      label.className = "theme-name";
+      label.textContent = theme.label || name;
+
+      button.append(preview, label);
+      button.addEventListener("click", () => {
+        setTheme(name, true, true);
+        closeDropdowns();
+      });
+      themeMenu.appendChild(button);
+      themeButtons.push(button);
+    });
+  }
+
+  function buildTemplateMenu() {
+    Object.keys(TEMPLATES).forEach((name) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "template-option";
+      button.dataset.template = name;
+      button.setAttribute("role", "option");
+      button.title = `${TEMPLATE_LABELS[name] || name} template`;
+
+      const label = document.createElement("span");
+      label.className = "template-name";
+      label.textContent = TEMPLATE_LABELS[name] || name;
+
+      button.append(label);
+      button.addEventListener("click", () => {
+        insertTemplate(name);
+        closeDropdowns();
+      });
+      templateMenu.appendChild(button);
+    });
+  }
+
+  // ----- Preview fullscreen / collapse -------------------------------------
+
+  function setFullscreen(enabled) {
+    if (enabled && previewCollapsed) setCollapsed(false, false);
+    previewFullscreen = enabled;
+    previewSection.classList.toggle("is-fullscreen", enabled);
+    fullscreenBtn.setAttribute("aria-pressed", String(enabled));
+    setButtonLabel(fullscreenBtn, enabled ? "Exit" : "Full");
+    fullscreenBtn.title = enabled ? "Exit fullscreen" : "Fullscreen preview";
+    window.requestAnimationFrame(() => {
+      if (typeof editor.refresh === "function") editor.refresh();
+      updateMeta();
+    });
+  }
+
+  function setCollapsed(enabled, persist) {
+    if (enabled && previewFullscreen) setFullscreen(false);
+    previewCollapsed = enabled;
+    collapseBtn.setAttribute("aria-pressed", String(enabled));
+    setButtonLabel(collapseBtn, enabled ? "Show" : "Hide");
+    collapseBtn.title = enabled ? "Expand preview" : "Collapse preview";
+    if (persist) storage.set("collapsed", enabled ? "on" : "off");
+    applySplit();
   }
 
   // ----- Fit toggle ---------------------------------------------------------
@@ -538,6 +1024,16 @@
   }
 
   function applySplit() {
+    workspace.classList.toggle("preview-collapsed", previewCollapsed);
+    if (previewCollapsed) {
+      workspace.style.gridTemplateColumns = "";
+      workspace.style.gridTemplateRows = "";
+      window.requestAnimationFrame(() => {
+        if (typeof editor.refresh === "function") editor.refresh();
+        updateMeta();
+      });
+      return;
+    }
     const stacked = stackedQuery.matches;
     const ratio = getSplit();
     splitter.setAttribute("aria-orientation", stacked ? "horizontal" : "vertical");
@@ -697,24 +1193,19 @@
     });
   }
 
-  // Export PNG
-  async function exportPNG() {
-    if (!current) return;
-    const diagram = current;
-
+  function getScaleFactor() {
     const factor = Number.parseInt(scaleSelect.value, 10);
-    if (!Number.isFinite(factor) || factor < 1) return;
+    return Number.isFinite(factor) && factor >= 1 ? factor : 1;
+  }
 
+  async function createPngBlob(diagram, factor) {
     // Output size is deterministic: natural SVG size × selected scale.
     const width = diagram.width * factor;
     const height = diagram.height * factor;
     if (Math.max(width, height) > MAX_CANVAS_SIDE) {
-      showRenderError(
-        new Error(
-          `PNG would be ${width}×${height}px, exceeding the browser limit of ${MAX_CANVAS_SIDE}px. Use a smaller scale.`
-        )
+      throw new Error(
+        `PNG would be ${width}×${height}px, exceeding the browser limit of ${MAX_CANVAS_SIDE}px. Use a smaller scale.`
       );
-      return;
     }
 
     const canvas = document.createElement("canvas");
@@ -722,8 +1213,7 @@
     canvas.height = height;
     const ctx = canvas.getContext("2d");
     if (!ctx) {
-      showRenderError(new Error("Canvas 2D is not supported in this browser."));
-      return;
+      throw new Error("Canvas 2D is not supported in this browser.");
     }
 
     const svgBlob = new Blob([serializeSvg(diagram.svg)], {
@@ -733,16 +1223,74 @@
 
     try {
       const img = await loadImage(svgUrl);
-      ctx.fillStyle = diagram.background;
-      ctx.fillRect(0, 0, width, height);
+      if (diagram.background) {
+        ctx.fillStyle = diagram.background;
+        ctx.fillRect(0, 0, width, height);
+      }
       ctx.drawImage(img, 0, 0, width, height);
-      const pngBlob = await canvasToBlob(canvas);
-      downloadBlob(pngBlob, `diagram@${factor}x.png`);
-    } catch (error) {
-      showRenderError(error);
+      return await canvasToBlob(canvas);
     } finally {
       URL.revokeObjectURL(svgUrl);
     }
+  }
+
+  // Export PNG
+  async function exportPNG() {
+    if (!current) return;
+    const diagram = current;
+    const factor = getScaleFactor();
+    try {
+      const pngBlob = await createPngBlob(diagram, factor);
+      downloadBlob(pngBlob, `diagram@${factor}x.png`);
+    } catch (error) {
+      showRenderError(error);
+    }
+  }
+
+  async function copyPNG() {
+    if (!current) return;
+    const diagram = current;
+    const factor = getScaleFactor();
+    if (copyTimer !== null) window.clearTimeout(copyTimer);
+    copyPngBtn.title = "Copy PNG to clipboard";
+    setButtonLabel(copyPngBtn, "Copying…");
+    try {
+      const pngBlob = await createPngBlob(diagram, factor);
+      if (
+        !navigator.clipboard ||
+        typeof navigator.clipboard.write !== "function" ||
+        typeof window.ClipboardItem !== "function"
+      ) {
+        throw new Error(
+          "Clipboard image copy is not supported in this browser."
+        );
+      }
+      await navigator.clipboard.write([
+        new window.ClipboardItem({ "image/png": pngBlob }),
+      ]);
+      setButtonLabel(copyPngBtn, "Copied!");
+    } catch (error) {
+      setButtonLabel(copyPngBtn, "Copy failed");
+      copyPngBtn.title =
+        error && error.message ? error.message : "Copy PNG failed";
+    } finally {
+      copyTimer = window.setTimeout(() => {
+        copyTimer = null;
+        setButtonLabel(copyPngBtn, "Copy PNG");
+        copyPngBtn.title = "Copy PNG to clipboard";
+      }, 1400);
+    }
+  }
+
+  function readFileText(file) {
+    if (typeof file.text === "function") return file.text();
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () =>
+        reject(reader.error || new Error("Could not read file."));
+      reader.readAsText(file);
+    });
   }
 
   // ----- Wiring & initial state --------------------------------------------
@@ -761,14 +1309,85 @@
 
   document.getElementById("export-svg-btn").addEventListener("click", exportSVG);
   document.getElementById("export-png-btn").addEventListener("click", exportPNG);
+  copyPngBtn.addEventListener("click", copyPNG);
 
-  themeSelect.addEventListener("change", () => {
-    storage.set("theme", themeSelect.value);
+  templateToggle.addEventListener("click", () => {
+    toggleDropdown(templateMenu, templateToggle);
+  });
+
+  themeToggle.addEventListener("click", () => {
+    toggleDropdown(themeMenu, themeToggle);
+  });
+
+  document.addEventListener("click", (event) => {
+    if (!openDropdownState) return;
+    const { menu, toggle } = openDropdownState;
+    if (!menu.contains(event.target) && !toggle.contains(event.target)) {
+      closeDropdowns();
+    }
+  });
+
+  findBtn.addEventListener("click", () => {
+    editor.focus();
+    editor.execCommand("replace");
+  });
+
+  fontSizeSelect.addEventListener("change", () => {
+    setFontSize(fontSizeSelect.value, true);
+  });
+
+  paddingSelect.addEventListener("change", () => {
+    paddingValue = paddingSelect.value === "4" ? 4 : DIAGRAM_PADDING;
+    storage.set("padding", String(paddingValue));
     previewDiagram();
+  });
+
+  transparentBtn.addEventListener("click", () => {
+    setTransparent(!transparentEnabled, true, true);
+  });
+
+  importBtn.addEventListener("click", () => {
+    importFile.value = "";
+    importFile.click();
+  });
+
+  importFile.addEventListener("change", async () => {
+    const file = importFile.files && importFile.files[0];
+    if (!file) return;
+    try {
+      const text = await readFileText(file);
+      editor.setValue(text.replace(/\r\n?/g, "\n"));
+      runPreview();
+      editor.focus();
+    } catch (error) {
+      setButtonLabel(importBtn, "Failed");
+      importBtn.title =
+        error && error.message ? error.message : "Import failed";
+      window.setTimeout(() => {
+        setButtonLabel(importBtn, "Import");
+        importBtn.title = "Import a .mmd or .mermaid file";
+      }, 1400);
+    } finally {
+      importFile.value = "";
+    }
+  });
+
+  fullscreenBtn.addEventListener("click", () => {
+    setFullscreen(!previewFullscreen);
+  });
+  collapseBtn.addEventListener("click", () => {
+    setCollapsed(true, true);
+  });
+  showPreviewBtn.addEventListener("click", () => {
+    setCollapsed(false, true);
   });
 
   scaleSelect.addEventListener("change", () => {
     storage.set("scale", scaleSelect.value);
+  });
+
+  wrapBtn.addEventListener("click", () => {
+    setWrap(!wrapEnabled, true);
   });
 
   fitBtn.addEventListener("click", () => {
@@ -780,6 +1399,17 @@
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
       event.preventDefault();
       runPreview();
+    } else if (event.altKey && event.key.toLowerCase() === "z") {
+      event.preventDefault();
+      setWrap(!wrapEnabled, true);
+    } else if (event.key === "Escape") {
+      if (openDropdownState) {
+        event.preventDefault();
+        closeDropdowns();
+      } else if (previewFullscreen) {
+        event.preventDefault();
+        setFullscreen(false);
+      }
     }
   });
 
@@ -788,16 +1418,37 @@
   });
 
   window.addEventListener("resize", () => {
+    closeDropdowns();
     if (typeof editor.refresh === "function") editor.refresh();
     updateMeta();
   });
+
+  window.addEventListener(
+    "scroll",
+    (event) => {
+      if (
+        openDropdownState &&
+        openDropdownState.menu.contains(event.target)
+      ) {
+        return;
+      }
+      closeDropdowns();
+    },
+    true
+  );
 
   if (typeof ResizeObserver === "function") {
     const resizeObserver = new ResizeObserver(() => updateMeta());
     resizeObserver.observe(preview);
   }
 
+  buildThemeMenu();
+  buildTemplateMenu();
+  setTheme(activeTheme, false, false);
+  setWrap(wrapEnabled, false);
+  setTransparent(transparentEnabled, false, false);
+  setFontSize(fontSizeSelect.value, false);
+  setCollapsed(previewCollapsed, false);
   setFit(fitEnabled, false);
-  applySplit();
   previewDiagram();
 })();
