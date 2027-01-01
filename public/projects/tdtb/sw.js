@@ -1,5 +1,5 @@
 /* TDTB service worker - network first (revalidating every file), cache as the offline safety net. */
-const CACHE = 'tdtb-v45';
+const CACHE = 'tdtb-v46';
 const SHELL = [
   './',
   './index.html',

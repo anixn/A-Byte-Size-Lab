@@ -124,7 +124,7 @@
   /* ---- Layout measures ---- */
   --topbar-h: 60px;
   --page-pad: 20px;
-  --workspace-gap: 20px;
+  --workspace-gap: 12px;
   --axis-w: 56px;
   --lanes-head-h: 64px;
 

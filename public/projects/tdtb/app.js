@@ -41,7 +41,7 @@
   const DEVICE_KEY = 'tdtb.device.v1';
   const APP_VERSION = 8;
   // Must match CACHE in sw.js. The build watchdog reloads an open window when sw.js moves on.
-  const APP_BUILD = 'tdtb-v45';
+  const APP_BUILD = 'tdtb-v46';
   const DEVICE_ID = getDeviceId();
   const TREE_MIN_MINUTES = 25;
   const GROVE_LEVEL_SIZE = 5;
@@ -72,6 +72,18 @@
   const TODO_VIEW_KEY = 'tdtb.todo.view.v3';
   // Whether the timeboard is hidden on desktop (device-local): 'hidden' or 'shown'.
   const BOARD_KEY = 'tdtb.board.v1';
+  // Whether the Focus + Chai side rail is hidden on desktop (device-local): 'hidden' or 'shown'.
+  const RAIL_KEY = 'tdtb.rail.v1';
+  // Active task-view lens in the left sidebar (device-local): inbox / today / upcoming / anytime / completed.
+  const NAV_KEY = 'tdtb.nav.v1';
+  const TASK_VIEWS = ['inbox', 'today', 'upcoming', 'anytime', 'completed'];
+  const TASK_VIEW_COPY = {
+    inbox: ['Inbox', 'No time blocked'],
+    today: ['Today', 'Today’s blocks and due tasks'],
+    upcoming: ['Upcoming', 'Later blocks and due dates'],
+    anytime: ['Anytime', 'Everything still open'],
+    completed: ['Completed', 'Finished tasks']
+  };
 
   const DAYS_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const DAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -767,13 +779,19 @@
     lastDayKey: todayKey(),
     boardLane: 'today',      // daily / tomorrow / after: the day shown on small single-lane screens
     boardHidden: readBoardHidden(), // desktop: timeboard hidden so the to-do list takes the workspace
+    railHidden: readRailHidden(),   // desktop: Focus + Chai side rail hidden (device-local)
+    railOpen: false,         // tablet drawer state for the side rail (781–1024 px)
     tasksOpen: false,        // to-do drawer (small screens only)
+    taskView: readTaskView(), // left-nav lens: inbox / today / upcoming / anytime / completed
     theme: readStoredTheme(), // 'dark' (graphite, default) or 'light'
     todoView: readTodoView()  // to-do view mode and active tabs (device-local)
   };
 
   const mobileQuery = window.matchMedia ? window.matchMedia('(max-width: 780px)') : { matches: false };
+  // Between phone and desktop the Focus + Chai rail turns into an overlay drawer.
+  const railDrawerQuery = window.matchMedia ? window.matchMedia('(min-width: 781px) and (max-width: 1024px)') : { matches: false };
   function isMobileLayout() { return Boolean(mobileQuery.matches); }
+  function isRailDrawerLayout() { return Boolean(railDrawerQuery.matches); }
 
   let HOUR_H = 64;
   let modalCtx = null;
@@ -812,8 +830,6 @@
     layerCanvas: null,
     moonCanvas: null,
     pulseTimer: null,
-    // View preference for the dialog (in-memory): zoomed = cat panel hidden + wider dialog.
-    zoomed: false,
     // Fields, camera and pointer state for the multi-island canvas.
     worlds: [],
     worldKey: '',
@@ -836,6 +852,11 @@
     els.themeToggle = $('#themeToggle');
     els.searchBtn = $('#searchBtn');
     els.helpBtn = $('#helpBtn');
+    els.formatMenuLabel = $('#formatMenuLabel');
+    els.formatMenuValue = $('#formatMenuValue');
+    els.themeMenuLabel = $('#themeMenuLabel');
+    els.themeMenuValue = $('#themeMenuValue');
+    els.themeMenuIcon = $('#themeMenuIcon');
     els.quickAddBtn = $('#quickAddBtn');
     els.menuBtn = $('#menuBtn');
     els.menuPanel = $('#menuPanel');
@@ -856,6 +877,23 @@
     els.tasksGroupSwitch = $('#tasksGroupSwitch');
     els.tasksBuckets = $('#tasksBuckets');
     els.tasksScroll = $('#tasksScroll');
+    els.taskNav = $('#taskNav');
+    els.tasksHeading = $('#tasksHeading');
+    els.stage = $('#stage');
+    els.railToggle = $('#railToggle');
+    els.railBackdrop = $('#railBackdrop');
+    els.railClose = $('#railClose');
+    els.sideRail = $('#sideRail');
+    els.focusCard = $('#focusCard');
+    els.focusClock = $('#focusClock');
+    els.focusState = $('#focusState');
+    els.focusMinusBtn = $('#focusMinusBtn');
+    els.focusPlusBtn = $('#focusPlusBtn');
+    els.focusStartBtn = $('#focusStartBtn');
+    els.focusEndBtn = $('#focusEndBtn');
+    els.focusCopy = $('#focusCopy');
+    els.focusProgress = $('#focusProgress');
+    els.focusProgressTrack = $('#focusProgressTrack');
 
     els.subToday = $('#subToday');
     els.subTomorrow = $('#subTomorrow');
@@ -908,20 +946,14 @@
     els.groveFocusHud = $('#groveFocusHud');
     els.grovePhase = $('#grovePhase');
     els.groveClock = $('#groveClock');
-    els.grovePanelBtn = $('#grovePanelBtn');
-    els.grovePanelLabel = $('#grovePanelLabel');
-    els.grovePanelIcon = $('#grovePanelIcon');
     els.groveBoardBtn = $('#groveBoardBtn');
-    els.groveHelpBtn = $('#groveHelpBtn');
     els.groveBelow = $('#groveBelow');
     els.groveLive = $('#groveLive');
     els.groveTreeTip = $('#groveTreeTip');
     els.groveTreeTipTitle = $('#groveTreeTipTitle');
     els.groveTreeTipText = $('#groveTreeTipText');
     els.groveFieldBar = $('.grove-fieldbar');
-    els.groveFieldPrev = $('#groveFieldPrev');
-    els.groveFieldNext = $('#groveFieldNext');
-    els.groveFieldName = $('#groveFieldName');
+    els.groveFieldSelect = $('#groveFieldSelect');
     els.groveAddFieldBtn = $('#groveAddFieldBtn');
     els.fieldDialog = $('#fieldDialog');
     els.biomeList = $('#biomeList');
@@ -1715,9 +1747,10 @@
   /* ------------------------------------------------------------------------
      Rendering — to-do list
      ------------------------------------------------------------------------ */
-  function openCardHTML(task) {
+  function openCardHTML(task, doneView = false) {
     const lane = laneOf(task);
     const tone = LANES[lane];
+    const checked = Boolean(task.done);
     let dot = 'is-inbox';
     let laneLabel = tone.short;
     let clock = '';
@@ -1732,14 +1765,19 @@
       const overdue = task.dueDate < todayKey();
       clock = `<span class="meta-time${overdue ? ' is-overdue' : ''}">${esc(fmtDueDate(task.dueDate))}</span>`;
     }
+    let doneNote = '';
+    if (doneView && task.completedAt) {
+      doneNote = `<span class="meta-time meta-done">Done ${esc(fmtDueDate(dateKey(new Date(task.completedAt))))}</span>`;
+    }
 
     const title = esc(task.title);
     const prioBadge = priorityBadgeHTML(task.priority, 'meta-prio');
-    return `<article class="task-card" draggable="true" data-id="${task.id}" style="--card-color:${tone.color};--card-deep:${tone.deep}">
-      <button class="checkbox" type="button" role="checkbox" aria-checked="false" draggable="false" data-action="toggle" aria-label="${esc(`Mark ${task.title} as done`)}">${icon('check')}</button>
+    const toggleLabel = checked ? `Mark ${task.title} as not done` : `Mark ${task.title} as done`;
+    return `<article class="task-card${checked ? ' is-done' : ''}" draggable="${checked ? 'false' : 'true'}" data-id="${task.id}" style="--card-color:${tone.color};--card-deep:${tone.deep}">
+      <button class="checkbox" type="button" role="checkbox" aria-checked="${checked ? 'true' : 'false'}" draggable="false" data-action="toggle" aria-label="${esc(toggleLabel)}">${icon('check')}</button>
       <div class="task-main">
         <button class="task-title" type="button" draggable="false" data-action="edit">${title}</button>
-        <div class="task-meta"><span class="meta-dot ${dot}"></span><span class="meta-lane">${laneLabel}</span>${clock}${prioBadge}</div>
+        <div class="task-meta"><span class="meta-dot ${dot}"></span><span class="meta-lane">${laneLabel}</span>${clock}${doneNote}${prioBadge}</div>
       </div>
       <div class="task-actions">
         <button class="task-action" type="button" draggable="false" data-action="delete" aria-label="${esc(`Delete ${task.title}`)}">${icon('trash')}</button>
@@ -1753,6 +1791,89 @@
       <p class="empty-title">Nothing on your list.</p>
       <p class="empty-text">Use <b>Add task</b> in the top bar, or press <b>Q</b>.</p>
     </div>`;
+  }
+
+  function emptyViewHTML(viewKey) {
+    const copy = {
+      inbox: ['i-inbox', 'Inbox is clear.', 'Use <b>Add task</b> in the top bar, or press <b>Q</b>. New tasks land here until you block time for them.'],
+      today: ['i-sun', 'Today is clear.', 'Timed blocks and tasks due today show up here.'],
+      upcoming: ['i-calendar', 'Nothing coming up.', 'Later blocks and due dates show up here.'],
+      anytime: ['i-list', 'Nothing on your list.', 'Use <b>Add task</b> in the top bar, or press <b>Q</b>.'],
+      completed: ['i-check', 'Nothing completed yet.', 'Finished tasks collect here. Tick a task off and it moves in.']
+    }[viewKey] || ['i-list', 'Nothing here.', 'Tasks that belong in this view will show up here.'];
+    return `<div class="empty">
+      <span class="empty-icon">${icon(copy[0])}</span>
+      <p class="empty-title">${copy[1]}</p>
+      <p class="empty-text">${copy[2]}</p>
+    </div>`;
+  }
+
+  /* ------------------------------------------------------------------------
+     Left-nav task views (device-local lens over the same tasks)
+     ------------------------------------------------------------------------ */
+  // Inbox: open tasks with no time blocked. Today: timed blocks dated today and
+  // tasks due today or earlier. Upcoming: later timed blocks and due dates.
+  // Anytime: every open task. Completed: finished tasks, newest first.
+  function taskMatchesView(task, view = ui.taskView) {
+    if (view === 'completed') return Boolean(task.done);
+    if (task.done) return false;
+    if (view === 'anytime') return true;
+    const lane = laneOf(task);
+    if (view === 'inbox') return lane === 'inbox';
+    const today = todayKey();
+    if (view === 'today') {
+      if (lane === 'today') return true;
+      return !task.date && Boolean(task.dueDate) && task.dueDate <= today;
+    }
+    if (view === 'upcoming') {
+      if (lane === 'tomorrow' || lane === 'after') return true;
+      return !task.date && Boolean(task.dueDate) && task.dueDate > today;
+    }
+    return false;
+  }
+
+  function taskViewTasks(view = ui.taskView) {
+    return state.tasks.filter((task) => taskMatchesView(task, view));
+  }
+
+  function viewForTask(task) {
+    if (!task || task.done) return 'completed';
+    const lane = laneOf(task);
+    if (lane === 'today') return 'today';
+    if (lane === 'tomorrow' || lane === 'after') return 'upcoming';
+    if (task.dueDate) return task.dueDate <= todayKey() ? 'today' : 'upcoming';
+    return 'inbox';
+  }
+
+  function syncTaskNavUI() {
+    const viewKey = normalizeTaskView(ui.taskView);
+    const counts = { inbox: 0, today: 0, upcoming: 0, anytime: 0, completed: 0 };
+    state.tasks.forEach((task) => {
+      TASK_VIEWS.forEach((view) => { if (taskMatchesView(task, view)) counts[view] += 1; });
+    });
+    if (els.taskNav) {
+      els.taskNav.querySelectorAll('[data-task-view]').forEach((btn) => {
+        const key = btn.dataset.taskView;
+        btn.setAttribute('aria-pressed', String(key === viewKey));
+        const countEl = btn.querySelector('[data-nav-count]');
+        if (countEl) countEl.textContent = counts[key] > 99 ? '99+' : String(counts[key] || 0);
+      });
+    }
+    const copy = TASK_VIEW_COPY[viewKey] || TASK_VIEW_COPY.inbox;
+    if (els.tasksHeading) els.tasksHeading.textContent = copy[0];
+    if (els.tasksPanel) {
+      els.tasksPanel.dataset.view = viewKey;
+      els.tasksPanel.classList.toggle('is-completed-view', viewKey === 'completed');
+    }
+  }
+
+  function setTaskView(view) {
+    const next = normalizeTaskView(view);
+    if (ui.taskView === next) return;
+    ui.taskView = next;
+    saveTaskView();
+    renderTasks();
+    if (els.tasksScroll) els.tasksScroll.scrollTop = 0;
   }
 
   /* ------------------------------------------------------------------------
@@ -1790,6 +1911,24 @@
 
   function saveTodoView() {
     try { localStorage.setItem(TODO_VIEW_KEY, JSON.stringify(ui.todoView)); } catch (err) { /* view still applies for this tab */ }
+  }
+
+  function normalizeTaskView(value) {
+    return TASK_VIEWS.includes(value) ? value : 'inbox';
+  }
+
+  function readTaskView() {
+    try { return normalizeTaskView(localStorage.getItem(NAV_KEY)); }
+    catch (err) { return 'inbox'; }
+  }
+
+  function saveTaskView() {
+    try { localStorage.setItem(NAV_KEY, ui.taskView); } catch (err) { /* view still applies for this tab */ }
+  }
+
+  function readRailHidden() {
+    try { return localStorage.getItem(RAIL_KEY) === 'hidden'; }
+    catch (err) { return false; }
   }
 
   function todoPriorityKey(task) {
@@ -1996,6 +2135,15 @@
     syncBoardLaneUI();
   }
 
+  // Keep the covered top bar and board out of the tab order while a drawer is open.
+  function syncDrawerInert() {
+    const tasksDrawer = Boolean(ui.tasksOpen) && isMobileLayout();
+    const railDrawer = Boolean(ui.railOpen) && isRailDrawerLayout();
+    const covered = tasksDrawer || railDrawer;
+    if (els.topbar) els.topbar.inert = covered;
+    if (els.boardPanel) els.boardPanel.inert = covered;
+  }
+
   // Small screens collapse the to-do list to an icon-only toggle that opens a drawer over the board.
   function syncTasksToggleUI() {
     if (!els.tasksToggle) return;
@@ -2008,15 +2156,17 @@
       els.tasksToggleCount.textContent = openCount > 99 ? '99+' : String(openCount);
       els.tasksToggleCount.hidden = openCount === 0;
     }
-    // Keep the covered top bar and board out of the tab order while the drawer is open.
-    if (els.topbar) els.topbar.inert = open;
-    if (els.boardPanel) els.boardPanel.inert = open;
+    syncDrawerInert();
   }
 
   function setTasksOpen(open, options = {}) {
     const next = Boolean(open) && isMobileLayout();
     const was = Boolean(ui.tasksOpen);
     ui.tasksOpen = next;
+    if (next && ui.railOpen) {
+      ui.railOpen = false;
+      applyRailVisibility();
+    }
     syncTasksToggleUI();
     if (next && !was) {
       if (els.tasksClose) els.tasksClose.focus({ preventScroll: true });
@@ -2027,48 +2177,83 @@
     }
   }
 
+  // Focus + Chai side rail: inline on desktop, a drawer between 781–1024 px,
+  // and stacked under the board on phones (where it is always available).
+  function applyRailVisibility(persist = false) {
+    const drawer = isRailDrawerLayout();
+    const inlineHidden = Boolean(ui.railHidden) && !isMobileLayout() && !drawer;
+    const drawerOpen = Boolean(ui.railOpen) && drawer;
+    if (els.app) {
+      els.app.classList.toggle('rail-hidden', inlineHidden);
+      els.app.classList.toggle('rail-open', drawerOpen);
+    }
+    if (els.railToggle) {
+      const expanded = drawer ? drawerOpen : !inlineHidden;
+      const label = drawer
+        ? (drawerOpen ? 'Close focus and Chai panel' : 'Open focus and Chai panel')
+        : (inlineHidden ? 'Show focus and Chai panel' : 'Hide focus and Chai panel');
+      els.railToggle.setAttribute('aria-expanded', String(expanded));
+      els.railToggle.setAttribute('aria-label', label);
+      els.railToggle.setAttribute('title', label);
+    }
+    syncDrawerInert();
+    if (persist) {
+      try { localStorage.setItem(RAIL_KEY, ui.railHidden ? 'hidden' : 'shown'); }
+      catch (err) { /* visibility still applies for this tab */ }
+    }
+  }
+
+  function setRailOpen(open, options = {}) {
+    const next = Boolean(open) && isRailDrawerLayout();
+    const was = Boolean(ui.railOpen);
+    ui.railOpen = next;
+    if (next && ui.tasksOpen) {
+      ui.tasksOpen = false;
+      syncTasksToggleUI();
+    }
+    applyRailVisibility();
+    if (next && !was) {
+      if (els.railClose) els.railClose.focus({ preventScroll: true });
+    } else if (!next && was) {
+      if (options.restoreFocus !== false && els.railToggle && isRailDrawerLayout()) {
+        els.railToggle.focus({ preventScroll: true });
+      }
+    }
+  }
+
+  function toggleRail() {
+    if (isMobileLayout()) return; // phones show the rail inline below the board
+    if (isRailDrawerLayout()) setRailOpen(!ui.railOpen);
+    else {
+      ui.railHidden = !ui.railHidden;
+      applyRailVisibility(true);
+    }
+  }
+
   // Only the things still to do: completing a task removes it from the list (the
   // toast's Undo brings it straight back); finished tasks stay in the saved data
   // so the grove still counts them. The list opens flat (List, sorted by
   // priority), and can switch to When or Priority tabs that each show one bucket.
   function renderTasks() {
-    const open = state.tasks.filter((t) => !t.done);
-    const view = ui.todoView;
+    const viewKey = normalizeTaskView(ui.taskView);
+    ui.taskView = viewKey;
+    const inView = taskViewTasks(viewKey);
     let html = '';
 
-    if (!open.length) {
-      html = emptyOpenHTML();
-    } else if (view.group === 'list') {
-      html = open.slice().sort(compareTodoList).map(openCardHTML).join('');
+    if (viewKey === 'completed') {
+      const done = inView.slice().sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0) || b.order - a.order);
+      html = done.length ? done.map((task) => openCardHTML(task, true)).join('') : emptyViewHTML('completed');
+    } else if (!inView.length) {
+      html = emptyViewHTML(viewKey);
     } else {
-      const priorityMode = view.group === 'priority';
-      const defs = priorityMode ? TODO_PRIORITY_DEFS : TODO_WHEN_DEFS;
-      const activeKey = todoActiveBucket(view.group);
-      let def = defs.find((item) => item.key === activeKey) || defs[0];
-      let list = open.filter((task) => todoBucketKey(task, view.group) === def.key);
-      // When hides empty tabs, so if the active bucket just emptied (last task
-      // completed or moved), fall through to the first bucket that still has tasks.
-      if (!priorityMode && !list.length) {
-        const fallback = defs.find((item) => open.some((task) => todoWhenKey(task) === item.key));
-        if (fallback) {
-          def = fallback;
-          setTodoActiveBucket(view.group, fallback.key);
-          saveTodoView();
-          list = open.filter((task) => todoWhenKey(task) === def.key);
-        }
-      }
-      if (!list.length) {
-        html = emptyBucketHTML(view.group, def);
-      } else {
-        list.sort(priorityMode ? compareTodoWithinPriority : compareTodoWithinWhen);
-        html = list.map(openCardHTML).join('');
-      }
+      // Each nav view is its own window; inside it tasks stay in one flat list
+      // (priority first, then entry order). The old List/When/Priority switch is gone.
+      html = inView.slice().sort(compareTodoList).map((task) => openCardHTML(task)).join('');
     }
 
     els.tasksScroll.innerHTML = html;
-    els.tasksScroll.dataset.todoView = view.group;
-    renderTodoBuckets(open);
-    syncTodoToolsUI();
+    els.tasksScroll.dataset.todoView = viewKey;
+    syncTaskNavUI();
     syncTasksToggleUI();
   }
 
@@ -2085,9 +2270,10 @@
 
   function syncFormatControls() {
     const is24 = ui.format === '24';
-    els.formatToggle.textContent = is24 ? '24H' : '12H';
     const other = is24 ? '12-hour' : '24-hour';
-    els.formatToggle.setAttribute('aria-label', `Switch to ${other} time`);
+    if (els.formatMenuLabel) els.formatMenuLabel.textContent = `Switch to ${other} time`;
+    if (els.formatMenuValue) els.formatMenuValue.textContent = is24 ? '24H' : '12H';
+    if (els.formatToggle) els.formatToggle.setAttribute('aria-label', `Switch to ${other} time`);
   }
 
   function readStoredTheme() {
@@ -2102,6 +2288,9 @@
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', THEME_COLORS[next]);
     const label = next === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
+    if (els.themeMenuLabel) els.themeMenuLabel.textContent = label;
+    if (els.themeMenuValue) els.themeMenuValue.textContent = next === 'dark' ? 'Dark' : 'Light';
+    if (els.themeMenuIcon) els.themeMenuIcon.setAttribute('href', next === 'dark' ? '#i-sun' : '#i-moon');
     if (els.themeToggle) {
       els.themeToggle.setAttribute('aria-label', label);
       els.themeToggle.setAttribute('title', label);
@@ -2133,6 +2322,10 @@
       els.boardToggle.setAttribute('aria-label', label);
       els.boardToggle.setAttribute('title', label);
     }
+    if (hidden && ui.railOpen) {
+      ui.railOpen = false;
+      applyRailVisibility();
+    }
     if (persist) {
       try { localStorage.setItem(BOARD_KEY, ui.boardHidden ? 'hidden' : 'shown'); }
       catch (err) { /* visibility still applies for this tab */ }
@@ -2140,6 +2333,10 @@
   }
 
   function toggleBoard() {
+    // While Garden fills the board stage, the Board pill first leaves Garden so
+    // the toggle always has a visible effect: hide the timeboard (centred list)
+    // or show it again.
+    if (isGroveOpen()) closeGrove();
     ui.boardHidden = !ui.boardHidden;
     applyBoardVisibility(true);
   }
@@ -2194,16 +2391,14 @@
     }
   }
 
-  // A task the user just added, edited or moved should never land on a hidden
-  // tab: switch When / Priority to the tab the task belongs to so it is visible.
+  // A task the user just added, edited or moved should never land in a hidden
+  // nav window: switch to the view it belongs to so the task stays visible.
   function ensureTaskInTodoView(task) {
     if (!task || task.done) return false;
-    const mode = ui.todoView.group;
-    if (mode !== 'when' && mode !== 'priority') return false;
-    const key = todoBucketKey(task, mode);
-    if (todoActiveBucket(mode) === key) return false;
-    setTodoActiveBucket(mode, key);
-    saveTodoView();
+    if (taskMatchesView(task, ui.taskView)) return false;
+    ui.taskView = viewForTask(task);
+    saveTaskView();
+    syncTaskNavUI();
     renderTasks();
     return true;
   }
@@ -3927,7 +4122,22 @@
       rocks.push({ gx: x, gy: y, variant: Math.floor(rng() * 4) });
     }
 
-    const terrain = { home: false, frozen, waterKind, waterSet, pathList, pathSet, bridgeSet, reserved, rocks, peaks };
+    // The gardener walks the currently selected field in any biome: pick a clear tile near the
+    // front-centre (preferring a trail when one is equally close) and reserve it so trees and
+    // props never sit under his feet.
+    const heroCandidates = [];
+    for (let gy = 2; gy <= 10; gy++) {
+      for (let gx = 2; gx <= 10; gx++) {
+        const k = K(gx, gy);
+        if (waterSet.has(k) || bridgeSet.has(k) || peakSet.has(k) || rockSet.has(k)) continue;
+        heroCandidates.push({ gx, gy, path: pathSet.has(k) ? 0 : 1, dist: Math.abs(gy - 8) * 2 + Math.abs(gx - 7) });
+      }
+    }
+    heroCandidates.sort((a, b) => a.dist - b.dist || a.path - b.path || a.gy - b.gy || a.gx - b.gx);
+    const heroTile = heroCandidates.length ? [heroCandidates[0].gx, heroCandidates[0].gy] : GROVE_HERO_TILE.slice();
+    reserved.add(K(heroTile[0], heroTile[1]));
+
+    const terrain = { home: false, frozen, waterKind, waterSet, pathList, pathSet, bridgeSet, reserved, rocks, peaks, hero: heroTile };
     groveTerrainCache.set(cacheKey, terrain);
     return terrain;
   }
@@ -4410,7 +4620,7 @@
       valid: stage.valid, pond: stage.pond, pathList: stage.pathList, pathSet: stage.pathSet,
       bridgeSet: stage.bridgeSet, reserved: stage.reserved, topClear: stage.topClear, blocked: stage.blocked, bottom: stage.bottom,
       leftoverSet: stage.leftoverSet, rockTiles: stage.rockTiles, peakTiles: stage.peakTiles,
-      ordered, slots, rocks, peaks, hero: GROVE_HERO_TILE, fire: GROVE_FIRE_TILE,
+      ordered, slots, rocks, peaks, hero: terrain.hero || GROVE_HERO_TILE, fire: GROVE_FIRE_TILE,
       stars, fireflies, leaves, rain, snow, splashes, props, butterflies
     };
   }
@@ -5400,55 +5610,89 @@
     }
   }
 
-  function drawGroveHero(ctx, x, y, time) {
-    const P = PIXEL_COLORS;
+  // A tiny blocky gardener inspired by Minecraft Steve: brown hair and tan face,
+  // teal shirt, indigo trousers and dark shoes. He lives on the currently selected
+  // field (in every biome) and patrols a few pixels back and forth, swinging his
+  // arms and legs; reduced motion keeps him standing still.
+  function drawGroveHero(ctx, x, y, time, still) {
+    const unit = 2;
+    const moving = !still;
+    const cycle = time / 2300;
+    const travel = moving ? Math.sin(cycle) : 0;
+    const dx = Math.round(travel * 8);
+    const facing = moving && Math.cos(cycle) < 0 ? -1 : 1;
+    const walking = moving && Math.abs(Math.cos(cycle)) > 0.28;
+    const stride = walking ? Math.round(Math.sin(time / 105)) : 0;
+    const bob = moving ? (walking ? (stride !== 0 ? 1 : 0) : (Math.floor(time / 620) % 2)) : 0;
+
+    // Ground shadow stays under his tile while the body steps left and right.
     ctx.fillStyle = 'rgba(6, 10, 8, .4)';
     ctx.fillRect(x - 8, y - 1, 16, 3);
     ctx.fillRect(x - 5, y - 3, 10, 2);
 
-    const bob = (Math.floor(time / 520) % 2) * 1;
-    const sprite = [
-      '....RR......',
-      '...RRRR.....',
-      '..GGGGGG....',
-      '.GGGGGGGG...',
-      '.GGBBBBGG...',
-      '.GGBBBBGG...',
-      '.GGGGGGGG...',
-      '..gggggg....',
-      '..bBBBBb....',
-      '.bbBBBBbb...',
-      '.bBBYYBBb...',
-      '.bBBBBBBb...',
-      '..bBBBBb....',
-      '...GG.GG....',
-      '...GG.GG....',
-      '..ggg.ggg...'
-    ];
-    const palette = { R: P.red, G: P.grayLight, g: P.grayDark, B: P.blue, b: P.blueDark, Y: P.yellow };
-    const unit = 2;
-    const ox = x - 12;
-    const oy = y - 32 - bob;
-    sprite.forEach((row, ry) => {
-      for (let rx = 0; rx < row.length; rx++) {
-        const ch = row[rx];
-        if (ch === '.') continue;
-        ctx.fillStyle = palette[ch];
-        ctx.fillRect(ox + rx * unit, oy + ry * unit, unit, unit);
-      }
-    });
+    const C = {
+      hair: '#3b2a1e', skin: '#c98f5f', skinShade: '#ab7046', eyeW: '#f4f7ef', eyeB: '#3a55b0',
+      mouth: '#6d4527', shirt: '#25a7a0', shirtShade: '#1b7f7a', pants: '#3c4fae', pantsShade: '#2c3b84', shoe: '#3c3c44'
+    };
+    ctx.save();
+    ctx.translate(x + dx, y - bob);
+    if (facing < 0) ctx.scale(-1, 1);
+    const ox = -12;
+    const oy = -32;
+    const rect = (cx, cy, w, h, color) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(ox + cx * unit, oy + cy * unit, w * unit, h * unit);
+    };
 
-    // Little yellow watering can
-    const cx = x + 11;
-    const cy = y - 20 - bob;
-    ctx.fillStyle = P.yellowDark;
-    ctx.fillRect(cx, cy, 6, 5);
-    ctx.fillStyle = P.yellow;
-    ctx.fillRect(cx + 1, cy + 1, 4, 2);
-    ctx.fillStyle = P.yellowLight;
-    ctx.fillRect(cx + 6, cy - 1, 2, 2);
-    ctx.fillStyle = P.blueLight;
-    ctx.fillRect(cx + 7, cy + 4, 1, 2);
+    // Legs (indigo trousers + dark shoes), stepping opposite each other.
+    const legShift = stride * 2;
+    ctx.fillStyle = C.pants;
+    ctx.fillRect(ox + 3 * unit - legShift, oy + 11 * unit, 3 * unit, 4 * unit);
+    ctx.fillStyle = C.pantsShade;
+    ctx.fillRect(ox + 3 * unit - legShift, oy + 11 * unit, unit, 4 * unit);
+    ctx.fillStyle = C.shoe;
+    ctx.fillRect(ox + 3 * unit - legShift, oy + 15 * unit, 3 * unit, unit);
+    ctx.fillStyle = C.pants;
+    ctx.fillRect(ox + 6 * unit + legShift, oy + 11 * unit, 3 * unit, 4 * unit);
+    ctx.fillStyle = C.pantsShade;
+    ctx.fillRect(ox + 8 * unit + legShift, oy + 11 * unit, unit, 4 * unit);
+    ctx.fillStyle = C.shoe;
+    ctx.fillRect(ox + 6 * unit + legShift, oy + 15 * unit, 3 * unit, unit);
+
+    // Teal torso with a lighter top seam and darker hem.
+    rect(3, 7, 6, 4, C.shirt);
+    rect(3, 7, 6, 1, C.shirtShade);
+    rect(3, 10, 6, 1, C.shirtShade);
+
+    // Arms: teal short sleeves + tan forearms, swinging opposite the legs.
+    const armLift = stride * unit;
+    ctx.fillStyle = C.shirt;
+    ctx.fillRect(ox + 1 * unit, oy + 7 * unit - armLift, 2 * unit, 2 * unit);
+    ctx.fillStyle = C.skin;
+    ctx.fillRect(ox + 1 * unit, oy + 9 * unit - armLift, 2 * unit, 2 * unit);
+    ctx.fillStyle = C.shirt;
+    ctx.fillRect(ox + 9 * unit, oy + 7 * unit + armLift, 2 * unit, 2 * unit);
+    ctx.fillStyle = C.skin;
+    ctx.fillRect(ox + 9 * unit, oy + 9 * unit + armLift, 2 * unit, 2 * unit);
+
+    // Blocky head: brown hair cap and sideburns, tan face, white/blue Steve eyes.
+    rect(2, 0, 8, 2, C.hair);
+    rect(2, 2, 1, 5, C.hair);
+    rect(9, 2, 1, 5, C.hair);
+    rect(3, 2, 6, 5, C.skin);
+    rect(3, 3, 1, 1, C.eyeW);
+    rect(4, 3, 1, 1, C.eyeB);
+    rect(5, 3, 2, 1, C.skin);
+    rect(7, 3, 1, 1, C.eyeB);
+    rect(8, 3, 1, 1, C.eyeW);
+    rect(5, 4, 2, 1, C.skinShade);
+    rect(3, 5, 2, 1, C.skin);
+    rect(5, 5, 2, 1, C.mouth);
+    rect(7, 5, 2, 1, C.skin);
+    rect(3, 6, 6, 1, C.skinShade);
+    rect(4, 6, 4, 1, C.mouth);
+
+    ctx.restore();
   }
 
   function drawGroveCampfire(ctx, x, y, time) {
@@ -5487,21 +5731,11 @@
     ctx.fillRect(Math.round(x - 4 + f), Math.round(fy - 9 - sp * 0.3), 1, 1);
   }
 
-  // Chai appears in the grove only while it is "away": it waits beside the pond with a tiny sad face.
-  // The moment it is called back it leaves the island, so the grove shows only the gardener, fire and trees again.
-  const GROVE_CAT_POND_TILE = [7, 5];
-
-  function groveCatPose(time, still) {
-    if (!cat.away || (!cat.sprites.idle && !cat.sprites.walk)) return null;
-    const pondC = groveTileCenter(GROVE_CAT_POND_TILE[0], GROVE_CAT_POND_TILE[1]);
-    // Sulking beside the pond, facing the water.
-    return {
-      x: pondC.x, y: pondC.y + 1,
-      depth: GROVE_CAT_POND_TILE[0] + GROVE_CAT_POND_TILE[1] + 0.3,
-      facing: 1, sheet: 'idle',
-      frame: still ? 0 : Math.floor((time / 1000) * 8) % 8,
-      sad: true
-    };
+  // Chai stays in exactly one place when sent away: the Chai card's preview room.
+  // The garden never draws her on an island, so she can never appear in two places.
+  // Kept as a compatibility helper for TDTBCat.runtime.groveCat (always null now).
+  function groveCatPose() {
+    return null;
   }
 
   function drawGroveCat(ctx, pose, time, still) {
@@ -5552,7 +5786,7 @@
     ctx.restore();
   }
 
-  // One field (island + its trees, rocks, keeper, cat, markers) drawn in field-local buffer space.
+  // One field (island + its trees, rocks, gardener, markers) drawn in field-local buffer space.
   function drawGroveFieldLayer(ctx, entry, fieldIndex, treesHere, time, celebrateAge, still, sky, shiftX) {
     const P = PIXEL_COLORS;
     const world = entry.world;
@@ -5588,11 +5822,13 @@
     if (isHome) {
       const firePos = groveTileCenter(world.fire[0], world.fire[1]);
       entities.push({ type: 'fire', order: 2, depth: world.fire[0] + world.fire[1] + 0.15, x: firePos.x, y: firePos.y + 2 });
+    }
+    // One gardener, on the currently selected field only — he moves with the
+    // biome selection and stands in every biome's island (never a second cat here).
+    if (fieldIndex === grove.fieldIndex) {
       const heroPos = groveTileCenter(world.hero[0], world.hero[1]);
       entities.push({ type: 'hero', order: 3, depth: world.hero[0] + world.hero[1] + 0.25, x: heroPos.x, y: heroPos.y + 3 });
     }
-    const catPose = isHome ? groveCatPose(time, still) : null;
-    if (catPose) entities.push({ type: 'cat', order: 4, depth: catPose.depth, x: catPose.x, y: catPose.y, pose: catPose });
     entities.sort((a, b) => a.depth - b.depth || a.x - b.x || a.order - b.order);
 
     for (const ent of entities) {
@@ -5605,10 +5841,8 @@
         drawGrovePeak(ctx, ent.x, ent.y, world.biome, ent.size);
       } else if (ent.type === 'fire') {
         drawGroveCampfire(ctx, ent.x, ent.y, time);
-      } else if (ent.type === 'cat') {
-        drawGroveCat(ctx, ent.pose, time, still);
-      } else {
-        drawGroveHero(ctx, ent.x, ent.y, time);
+      } else if (ent.type === 'hero') {
+        drawGroveHero(ctx, ent.x, ent.y, time, still);
       }
     }
 
@@ -5910,8 +6144,7 @@
           return `${(GROVE_BIOMES[f.biome] || GROVE_BIOMES.meadow).name} ${g} by ${g}`;
         }).join(', ')}.`
       : '';
-    const catNote = cat.away ? ` ${state.cat.name} the cat is sitting sadly by the pond.` : '';
-    return `Pixel art floating island: ${currentBiome.name} field, ${grid} by ${grid} tiles, with ${count} planted tree${count === 1 ? '' : 's'} in ${fields.length} field${fields.length === 1 ? '' : 's'}.${fieldNote} Focus time completed: ${fmtDur(getGroveFocusMinutes())}. Drag a tree to move it to another plot or field.${catNote}`;
+    return `Pixel art floating island: ${currentBiome.name} field, ${grid} by ${grid} tiles, with ${count} planted tree${count === 1 ? '' : 's'} in ${fields.length} field${fields.length === 1 ? '' : 's'}.${fieldNote} Focus time completed: ${fmtDur(getGroveFocusMinutes())}. Drag a tree to move it to another plot or field.`;
   }
 
   // "Call back" in the grove only appears while Chai is away; clicking it sends Chai home.
@@ -5941,16 +6174,27 @@
     els.groveLive.textContent = text;
   }
 
+  // The one explicit biome selector: the label reads "Selected" and the dropdown
+  // lists each field's biome as "<Name> biome", so the active choice is always
+  // stated here even when the visitor pans or scrolls across the islands.
   function syncGroveFieldBar() {
-    if (!els.groveFieldName) return;
+    if (!els.groveFieldSelect) return;
     const fields = state.fields && state.fields.length ? state.fields : normalizeFields(null);
     const total = fields.length;
     const index = clamp(grove.fieldIndex, 0, total - 1);
-    const biome = GROVE_BIOMES[fields[index].biome] || GROVE_BIOMES.meadow;
-    els.groveFieldName.textContent = total > 1 ? `Field ${index + 1}/${total} \u00b7 ${biome.name}` : biome.name;
-    const multi = total > 1;
-    if (els.groveFieldPrev) { els.groveFieldPrev.hidden = !multi; els.groveFieldPrev.disabled = index <= 0; }
-    if (els.groveFieldNext) { els.groveFieldNext.hidden = !multi; els.groveFieldNext.disabled = index >= total - 1; }
+    const activeBiome = GROVE_BIOMES[fields[index].biome] || GROVE_BIOMES.meadow;
+    const options = fields.map((field, i) => {
+      const biome = GROVE_BIOMES[field.biome] || GROVE_BIOMES.meadow;
+      return `<option value="${i}">${esc(biome.name)} biome</option>`;
+    }).join('');
+    if (els.groveFieldSelect.dataset.options !== options) {
+      els.groveFieldSelect.innerHTML = options;
+      els.groveFieldSelect.dataset.options = options;
+    }
+    const value = String(index);
+    if (els.groveFieldSelect.value !== value) els.groveFieldSelect.value = value;
+    els.groveFieldSelect.setAttribute('aria-label', `Selected biome: ${activeBiome.name}. Choose a biome to show its field`);
+    els.groveFieldSelect.title = `${activeBiome.name} biome selected`;
     if (els.groveAddFieldBtn) {
       const full = total >= GROVE_MAX_FIELDS;
       els.groveAddFieldBtn.disabled = full;
@@ -5972,7 +6216,7 @@
     if (changed || options.announce) {
       const f = state.fields[next];
       const biome = GROVE_BIOMES[f.biome] || GROVE_BIOMES.meadow;
-      groveAnnounce(`Field ${next + 1} of ${total} \u2014 ${biome.name}`);
+      groveAnnounce(`${biome.name} biome selected`);
     }
     refreshGroveStatic();
   }
@@ -6173,7 +6417,7 @@
       grove.cameraTargetX = grove.fieldIndex * GROVE_FIELD_GAP;
       syncGroveFieldBar();
       const f = state.fields[grove.fieldIndex];
-      if (f) groveAnnounce(`Field ${grove.fieldIndex + 1} of ${total} \u2014 ${(GROVE_BIOMES[f.biome] || GROVE_BIOMES.meadow).name}`);
+      if (f) groveAnnounce(`${(GROVE_BIOMES[f.biome] || GROVE_BIOMES.meadow).name} biome selected`);
       refreshGroveStatic();
       return;
     }
@@ -6214,7 +6458,12 @@
     grove.cameraTargetX = clamp(grove.cameraTargetX + delta * 0.9, 0, maxCam);
     grove.cameraX = grove.cameraTargetX;
     const fi = clamp(Math.round(grove.cameraTargetX / GROVE_FIELD_GAP), 0, grove.worlds.length - 1);
-    if (fi !== grove.fieldIndex) { grove.fieldIndex = fi; syncGroveFieldBar(); }
+    if (fi !== grove.fieldIndex) {
+      grove.fieldIndex = fi;
+      syncGroveFieldBar();
+      const f = state.fields[fi];
+      if (f) groveAnnounce(`${(GROVE_BIOMES[f.biome] || GROVE_BIOMES.meadow).name} biome selected`);
+    }
     clearTimeout(grove.wheelTimer);
     grove.wheelTimer = setTimeout(() => {
       if (!els.groveDialog || !els.groveDialog.open || (grove.drag && grove.drag.kind === 'pan')) return;
@@ -6304,7 +6553,7 @@
     ensureGroveWorlds();
     refreshGroveStatic();
     const b = GROVE_BIOMES[biome];
-    groveAnnounce(`${b.name} field added \u2014 field ${index + 1} of ${state.fields.length}`);
+    groveAnnounce(`${b.name} field added \u2014 ${b.name} biome selected`);
     return true;
   }
 
@@ -6414,35 +6663,18 @@
     grove.rafId = requestAnimationFrame(frame);
   }
 
-  // Grove dialog view: one combined zoom state hides the cat panel and widens the dialog.
-  function applyGroveView(options = {}) {
-    if (!els.groveCard) return;
-    const zoomed = Boolean(grove.zoomed);
-    els.groveCard.classList.toggle('is-zoomed', zoomed);
-    if (els.petPanel) els.petPanel.hidden = zoomed;
-    if (els.groveBelow) els.groveBelow.hidden = zoomed;
-    if (els.grovePanelBtn) {
-      els.grovePanelBtn.setAttribute('aria-expanded', zoomed ? 'false' : 'true');
-      els.grovePanelBtn.classList.toggle('is-active', zoomed);
-      const label = zoomed ? 'Show the pet panel and restore the view' : 'Minimize the pet panel and zoom the island';
-      els.grovePanelBtn.setAttribute('aria-label', label);
-      els.grovePanelBtn.title = label;
-    }
-    if (els.grovePanelLabel) els.grovePanelLabel.textContent = zoomed ? 'Show pet panel' : 'Minimize pet panel';
-    if (els.grovePanelIcon) els.grovePanelIcon.setAttribute('href', zoomed ? '#i-collapse' : '#i-panel');
-    // Hiding the panel while focus sits inside it must not drop focus on the floor.
-    if (zoomed && options.focusToggle && els.grovePanelBtn) els.grovePanelBtn.focus({ preventScroll: true });
-    if (!zoomed && options.redraw && cat.panelOpen) {
-      cat.previewLast = 0;
-      drawCatPreview(performance.now());
-    }
+  function isGroveOpen() {
+    return Boolean(els.groveDialog && els.groveDialog.open);
   }
 
-  // One shared surface: the Pixel Grove canvas and the cat card live in the same dialog.
+  // Garden is a dedicated, non-modal view in the centre stage. The garden canvas
+  // and Chai's card are separate panels: the island here, the cat in the side rail.
+  // The top-bar Focus pill is the single control for hiding/showing that rail.
   function openGrove(celebrate = false) {
     if (!els.groveDialog) return;
     if (els.groveDialog.open) return;
-    // The cat card shares the cat's preview clock with the panel flag.
+    if (isMobileLayout() && ui.tasksOpen) setTasksOpen(false, { restoreFocus: false });
+    if (isRailDrawerLayout() && ui.railOpen) setRailOpen(false, { restoreFocus: false });
     cat.panelOpen = true;
     cat.previewLast = 0;
     grove.drag = null;
@@ -6460,9 +6692,12 @@
     grove.cameraTargetX = grove.fieldIndex * GROVE_FIELD_GAP;
     grove.cameraX = grove.cameraTargetX;
     grove.openAt = performance.now();
-    applyGroveView();
-    els.groveDialog.showModal();
+    // Non-modal show(): the dialog stays in the flow of the stage, so it reads
+    // as a view rather than a pop-up and .open stays true for all the garden code.
+    els.groveDialog.show();
+    if (els.app) els.app.classList.add('grove-open');
     if (els.groveBtn) els.groveBtn.setAttribute('aria-expanded', 'true');
+    syncTaskNavUI();
     updatePetUI();
     drawCatPreview(performance.now());
     startGroveLoop();
@@ -6475,13 +6710,25 @@
     grove.drop = null;
     grove.selectedTreeId = null;
     clearTimeout(grove.wheelTimer);
-    cat.panelOpen = false;
+    if (els.app) els.app.classList.remove('grove-open');
     cat.previewLast = 0;
     if (els.groveBtn) els.groveBtn.setAttribute('aria-expanded', 'false');
+    syncTaskNavUI();
+    updatePetUI();
+    // Non-modal dialogs do not restore focus the way showModal() did, so return
+    // focus to the single Garden entry in the top bar.
+    const active = document.activeElement;
+    const focusLost = !active || active === document.body || (els.groveDialog && els.groveDialog.contains(active));
+    if (focusLost && els.groveBtn && els.groveBtn.offsetParent !== null) els.groveBtn.focus({ preventScroll: true });
   }
 
   function closeGrove() {
     if (els.groveDialog && els.groveDialog.open) els.groveDialog.close();
+  }
+
+  function toggleGrove() {
+    if (isGroveOpen()) closeGrove();
+    else openGrove(false);
   }
 
   /* ------------------------------------------------------------------------
@@ -6511,8 +6758,25 @@
   };
   const CAT_BOND_TITLES = ['Shy Stranger', 'Curious Kitten', 'Snack Buddy', 'Sunbeam Napper', 'Purr Machine', 'Zoomies Captain', 'Lap Cat', 'House Royalty', 'Garden Guardian', 'Soul Cat'];
   const CAT_BOND_XP = [0, 20, 60, 120, 200, 300, 420, 560, 720, 900];
-  const CAT_FOCUS_MS = 25 * 60 * 1000;
+  const CAT_FOCUS_MINUTES_MIN = 25;
+  const CAT_FOCUS_MINUTES_MAX = 120;
+  const CAT_FOCUS_STEP_MIN = 5;
+  const CAT_FOCUS_MS = CAT_FOCUS_MINUTES_MIN * 60 * 1000;
   const CAT_FOCUS_XP = 15;
+
+  function normalizeFocusMinutes(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return CAT_FOCUS_MINUTES_MIN;
+    return clamp(Math.round(n / CAT_FOCUS_STEP_MIN) * CAT_FOCUS_STEP_MIN, CAT_FOCUS_MINUTES_MIN, CAT_FOCUS_MINUTES_MAX);
+  }
+
+  function focusMinutes() {
+    return normalizeFocusMinutes(cat && cat.prefs ? cat.prefs.focusMinutes : CAT_FOCUS_MINUTES_MIN);
+  }
+
+  function focusDurationMs() {
+    return focusMinutes() * 60 * 1000;
+  }
 
   // Periodic "time to time" facts the cat shares while idling. Short, accurate, one category at a time.
   const CAT_TRIVIA = {
@@ -6620,7 +6884,7 @@
     levelup: ['Our bond grew! We are officially besties.', 'My heart grew three sizes today!', 'More love, same cat. Even better.'],
     leave: ['Oh\u2026 okay. I will go sit over there.', 'Sad face\u2026 call me back soon, okay?', 'Mrrp\u2026 going away for a little while.', 'Fine. I will be in my sad corner.'],
     back: ['I came back! Did you miss me?', 'Mrrp! I am back, and my sad face is gone.', 'You called! I ran the whole way.'],
-    focusDone: ['Focus complete! You did 25 minutes. I am so proud!', 'Ding! Focus nap done. Stretch, sip water, you earned it.', '25 minutes of focus! My purr worked, right?'],
+    focusDone: ['Focus complete! You did it. I am so proud!', 'Ding! Focus nap done. Stretch, sip water, you earned it.', 'Focus session complete! My purr worked, right?'],
     focusCancel: ['Mrrp? Okay, nap cancelled. I am up.', 'Up already? Fine, I am awake.'],
     soundHint: [
       'Psst \u2014 I can purr out loud too. Turn Sound on in the Pet panel.',
@@ -6678,10 +6942,11 @@
   }
 
   function loadCatPrefs() {
-    const prefs = { sound: false, soundChosen: false, roam: true, focusPurr: true, away: false, focusEndsAt: 0, returnX: -1 };
+    const prefs = { sound: false, soundChosen: false, roam: true, focusPurr: true, away: false, focusEndsAt: 0, returnX: -1, focusMinutes: CAT_FOCUS_MINUTES_MIN };
     try {
       const raw = JSON.parse(localStorage.getItem(CAT_PREFS_KEY) || 'null');
       if (raw && typeof raw === 'object') {
+        prefs.focusMinutes = normalizeFocusMinutes(raw.focusMinutes);
         // Sound is off by default. Only an explicit choice made in the Pet panel (soundChosen) turns it on;
         // older saves written while sound was still default-on are treated as "not chosen" and start quiet.
         prefs.soundChosen = raw.soundChosen === true;
@@ -6701,7 +6966,7 @@
 
   // Device-local: sound, roam, the constant focus-nap purr, whether the cat is away (and where to bring it back), and a running focus nap's end time.
   function saveCatPrefs() {
-    const data = { sound: cat.prefs.sound, soundChosen: Boolean(cat.prefs.soundChosen), roam: cat.prefs.roam, focusPurr: cat.prefs.focusPurr !== false, away: Boolean(cat.prefs.away) };
+    const data = { sound: cat.prefs.sound, soundChosen: Boolean(cat.prefs.soundChosen), roam: cat.prefs.roam, focusPurr: cat.prefs.focusPurr !== false, away: Boolean(cat.prefs.away), focusMinutes: focusMinutes() };
     if (data.away && cat.prefs.returnX >= 0) data.returnX = Math.round(cat.prefs.returnX * 1000) / 1000;
     if (cat.focus && cat.focus.endsAt > Date.now()) data.focusEndsAt = cat.focus.endsAt;
     try { localStorage.setItem(CAT_PREFS_KEY, JSON.stringify(data)); } catch (err) { /* ignore */ }
@@ -7408,6 +7673,46 @@
     setCd(els.catPlayBtn, els.catPlayCd, cat.playReadyAt);
   }
 
+  // The Focus timer card in the side rail mirrors Chai's focus nap (25 minutes by
+  // default, adjustable in 5-minute steps with a 25-minute floor), so both agree.
+  function syncFocusCardUI() {
+    if (!els.focusCard) return;
+    const name = state.cat.name;
+    const focusing = Boolean(cat.focus);
+    const away = Boolean(cat.away || cat.state === 'leave' || cat.state === 'away');
+    const configured = focusDurationMs();
+    const left = focusing ? catFocusRemaining() : configured;
+    const clock = focusing ? (cat.focus.text || catFormatClock(left)) : catFormatClock(configured);
+    if (els.focusClock && els.focusClock.textContent !== clock) els.focusClock.textContent = clock;
+    const minutes = focusMinutes();
+    if (els.focusMinusBtn) {
+      els.focusMinusBtn.disabled = focusing || minutes <= CAT_FOCUS_MINUTES_MIN;
+      els.focusMinusBtn.setAttribute('aria-label', minutes <= CAT_FOCUS_MINUTES_MIN ? 'Minimum focus time is 25 minutes' : 'Subtract 5 minutes');
+    }
+    if (els.focusPlusBtn) {
+      els.focusPlusBtn.disabled = focusing || minutes >= CAT_FOCUS_MINUTES_MAX;
+      els.focusPlusBtn.setAttribute('aria-label', minutes >= CAT_FOCUS_MINUTES_MAX ? 'Maximum focus time is 120 minutes' : 'Add 5 minutes');
+    }
+    const stateLabel = focusing ? 'Focusing' : away ? 'Away' : 'Ready';
+    if (els.focusState) {
+      if (els.focusState.textContent !== stateLabel) els.focusState.textContent = stateLabel;
+      els.focusState.classList.toggle('is-active', focusing);
+    }
+    if (els.focusStartBtn) {
+      els.focusStartBtn.hidden = focusing;
+      els.focusStartBtn.disabled = away || cat.state === 'leave' || cat.state === 'away' || !cat.ready;
+      els.focusStartBtn.setAttribute('aria-label', `Start a ${minutes} minute focus session with ${name}`);
+    }
+    if (els.focusEndBtn) els.focusEndBtn.hidden = !focusing;
+    const dur = focusing && cat.focus.duration ? cat.focus.duration : configured;
+    const pct = focusing ? clamp(1 - left / dur, 0, 1) * 100 : 0;
+    if (els.focusProgress) els.focusProgress.style.width = `${pct.toFixed(1)}%`;
+    if (els.focusProgressTrack) {
+      els.focusProgressTrack.setAttribute('aria-valuenow', String(Math.round(pct)));
+      els.focusProgressTrack.setAttribute('aria-valuetext', focusing ? `${clock} of focus left` : 'Focus session not running');
+    }
+  }
+
   function updatePetUI() {
     if (!els.petPanel) return;
     const info = catBondInfo();
@@ -7416,7 +7721,7 @@
     const focusing = Boolean(cat.focus);
     if (els.groveBtn) {
       els.groveBtn.classList.toggle('is-away', away);
-      els.groveBtn.setAttribute('aria-expanded', cat.panelOpen ? 'true' : 'false');
+      els.groveBtn.setAttribute('aria-expanded', isGroveOpen() ? 'true' : 'false');
       els.groveBtn.setAttribute('aria-label', groveButtonLabel());
     }
     if (els.petPanel) els.petPanel.setAttribute('aria-label', `${name} the cat`);
@@ -7437,6 +7742,7 @@
     if (els.catActions) els.catActions.hidden = away;
     if (els.catSession) els.catSession.hidden = away;
     if (els.catToggles) els.catToggles.hidden = away;
+    if (els.groveBelow) els.groveBelow.hidden = away;
     if (els.catAwayBox) els.catAwayBox.hidden = !away;
     if (away) {
       if (els.catAwayTitle) els.catAwayTitle.textContent = `${name} is away`;
@@ -7466,7 +7772,7 @@
       els.catAwayBtn.title = focusing ? `${name} is focusing right now` : `Send ${name} away for a while`;
     }
     if (els.catThought) els.catThought.classList.toggle('is-on', focusing);
-    if (els.catFocusTime) els.catFocusTime.textContent = focusing ? (cat.focus.text || catFormatClock(catFocusRemaining())) : '25:00';
+    if (els.catFocusTime) els.catFocusTime.textContent = focusing ? (cat.focus.text || catFormatClock(catFocusRemaining())) : catFormatClock(focusDurationMs());
 
     const soundOn = Boolean(cat.prefs.sound);
     els.catSoundToggle.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
@@ -7490,6 +7796,7 @@
     updatePetMood();
     updatePetCooldowns(performance.now());
     updateGroveCallBtn();
+    syncFocusCardUI();
   }
 
   function addCatXp(amount) {
@@ -7538,7 +7845,7 @@
     if (cat.previewFx.length > 24) cat.previewFx.splice(0, cat.previewFx.length - 24);
   }
 
-  /* ---------- Focus nap: 25 minute sleep with a thought-bubble countdown ---------- */
+  /* ---------- Focus nap: 25+ minute sleep with a thought-bubble countdown ---------- */
   function catFocusRemaining(wall = Date.now()) {
     return cat.focus ? Math.max(0, cat.focus.endsAt - wall) : 0;
   }
@@ -7562,6 +7869,7 @@
       if (els.catFocusCd) els.catFocusCd.textContent = text;
       if (els.catFocusBtn) els.catFocusBtn.setAttribute('aria-label', `End focus nap, ${text} remaining`);
     }
+    syncFocusCardUI();
   }
 
   // Curls up in the focus corner: sleep sprite, thought-bubble timer, gentle purr.
@@ -7586,6 +7894,20 @@
     redrawCatIfStatic(now);
   }
 
+  // +5 / -5 minutes on the Focus card; never below 25 minutes. The chosen length
+  // is device-local (cat prefs) and applies to the next focus session.
+  function adjustFocusMinutes(delta) {
+    if (cat.focus) return false;
+    const current = focusMinutes();
+    const next = normalizeFocusMinutes(current + (Number(delta) || 0));
+    if (next === current) return false;
+    cat.prefs.focusMinutes = next;
+    saveCatPrefs();
+    cat.previewLast = 0;
+    updatePetUI();
+    return true;
+  }
+
   function startCatFocus(now = performance.now()) {
     if (!cat.ready || cat.away || cat.focus || cat.state === 'leave' || cat.state === 'away') return false;
     cancelCatHunt();
@@ -7594,12 +7916,13 @@
     stopCatPurr(0.1);
     cat.pendingFocusParty = false;
     const wall = Date.now();
-    // The 25-minute timer starts the moment Focus is clicked.
-    cat.focus = { endsAt: wall + CAT_FOCUS_MS, duration: CAT_FOCUS_MS, startedAt: wall, text: '' };
+    const durMs = focusDurationMs();
+    // The chosen timer (25 minutes by default, in 5-minute steps) starts the moment Focus is clicked.
+    cat.focus = { endsAt: wall + durMs, duration: durMs, startedAt: wall, text: '' };
     saveCatPrefs();
     hideCatSay();
     if (els.catThought) els.catThought.classList.add('is-on');
-    if (els.catLive) els.catLive.textContent = `${state.cat.name}: Focus nap started for 25 minutes.`;
+    if (els.catLive) els.catLive.textContent = `${state.cat.name}: Focus nap started for ${focusMinutes()} minutes.`;
     // Chai heads for the bottom-left focus corner: sleeps there straight away in calm mode,
     // otherwise scampers across the screen first (the thought-bubble timer travels with it).
     const spot = catFocusSpot();
@@ -8696,42 +9019,6 @@
     };
   }
 
-  function catPreviewFrame(now) {
-    // The cozy preview room always shows a focusing cat curled up asleep (even while it is still dashing to its corner).
-    if (cat.focus) return cat.reduced ? ['sleep', 0] : ['sleep', Math.floor((now / 1000) * 3 * 0.7) % 8];
-    if (cat.reduced) return [cat.state === 'nap' ? 'sleep' : 'idle', 0];
-    return catSheetFor(now);
-  }
-
-  // Tiny focus timer drawn inside the panel preview, echoing the thought bubble on screen.
-  function drawPreviewFocusBubble(ctx, now) {
-    const txt = catFormatClock(catFocusRemaining());
-    ctx.font = '700 12px "Silkscreen", "IBM Plex Mono", monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const w = Math.max(56, Math.ceil(ctx.measureText(txt).width) + 20);
-    const bob = cat.reduced ? 0 : Math.round(Math.sin(now / 520) * 1.5);
-    const x = Math.round(PREVIEW_CAT_X + 24);
-    const y = 44 + bob;
-    ctx.fillStyle = 'rgba(12, 20, 26, .94)';
-    ctx.fillRect(x, y, w, 24);
-    ctx.fillStyle = 'rgba(127, 188, 245, .85)';
-    ctx.fillRect(x, y, w, 2);
-    ctx.fillRect(x, y + 22, w, 2);
-    ctx.fillRect(x, y, 2, 24);
-    ctx.fillRect(x + w - 2, y, 2, 24);
-    // thought trail toward the cat's head
-    ctx.fillStyle = 'rgba(27, 42, 53, .96)';
-    ctx.fillRect(x - 7, y + 27, 7, 7);
-    ctx.fillStyle = 'rgba(127, 188, 245, .85)';
-    ctx.fillRect(x - 7, y + 27, 7, 1);
-    ctx.fillRect(x - 7, y + 33, 7, 1);
-    ctx.fillRect(x - 7, y + 27, 1, 7);
-    ctx.fillRect(x - 1, y + 27, 1, 7);
-    ctx.fillStyle = '#ffe9a0';
-    ctx.fillText(txt, x + w / 2, y + 13);
-  }
-
   function drawCatPreview(now) {
     const cv = els.catPreview;
     if (!cv || (els.petPanel && els.petPanel.hidden)) return;
@@ -8842,45 +9129,24 @@
     rect(148, 122, 4, 2, '#7e332f');
     rect(148, 117, 4, 2, '#7e332f');
 
-    // Shadow + cat, or the empty cushion with a sad face while the cat is away
-    const frame = catPreviewFrame(now);
-    if (!cat.reduced) updatePreviewFx(dt);
+    // Chai lives on screen and in the Garden; the preview room stays empty while
+    // she is home. Only after "Go away" does she move into this preview, sitting
+    // sadly on the cushion (the ambient cat meanwhile sulks by the garden pond).
     if (cat.away) {
+      if (!cat.reduced) updatePreviewFx(dt);
       const bob = cat.reduced ? 0 : Math.sin(now / 520) * 2;
-      drawCatSadFaceInto(ctx, PREVIEW_CAT_X - 18, 60 + bob, 3);
+      const frame = cat.reduced ? 0 : Math.floor((now / 1000) * 8) % 8;
+      ctx.fillStyle = 'rgba(0,0,0,.32)';
+      ctx.beginPath();
+      ctx.ellipse(PREVIEW_CAT_X, PREVIEW_GROUND + 1, 26, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      drawCatSpriteInto(ctx, 'idle', frame, 1, 70, 30, PREVIEW_SCALE, 0, 0);
+      drawCatSadFaceInto(ctx, PREVIEW_CAT_X - 14, 18 + bob, 2);
       const tp = cat.reduced ? 0.3 : (now / 1400) % 1;
       ctx.fillStyle = 'rgba(127,188,245,.9)';
-      ctx.fillRect(PREVIEW_CAT_X + 13, Math.round(98 + tp * 14), 3, 5);
-      ctx.fillStyle = 'rgba(0,0,0,.32)';
-      ctx.beginPath();
-      ctx.ellipse(PREVIEW_CAT_X, PREVIEW_GROUND + 1, 24, 4, 0, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      const lift = Math.min(44, catLift(now));
-      const groundY = PREVIEW_GROUND;
-      ctx.fillStyle = 'rgba(0,0,0,.32)';
-      ctx.beginPath();
-      ctx.ellipse(PREVIEW_CAT_X, groundY + 1, 26 - lift * 0.25, 4.5 - lift * 0.04, 0, 0, Math.PI * 2);
-      ctx.fill();
-      drawCatSpriteInto(ctx, frame[0], frame[1], 1, 70, 30 - lift * 1.25, PREVIEW_SCALE, 0, 0);
-
-      // Nap / focus Zzz inside the preview
-      if (cat.state === 'nap' || cat.focus) {
-        const drift = cat.reduced ? 0 : Math.sin(now / 420) * 2;
-        ctx.fillStyle = 'rgba(215,221,209,.9)';
-        ctx.font = '700 12px "Silkscreen", "IBM Plex Mono", monospace';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'alphabetic';
-        ctx.fillText('z', 194 + drift, 78);
-        ctx.font = '700 9px "Silkscreen", "IBM Plex Mono", monospace';
-        ctx.fillStyle = 'rgba(242,209,92,.9)';
-        ctx.fillText('z', 204 + drift, 66);
-      }
-      if (cat.focus) drawPreviewFocusBubble(ctx, now);
+      ctx.fillRect(PREVIEW_CAT_X + 10, Math.round(52 + bob + tp * 12), 2, 4);
+      for (let i = 0; i < cat.previewFx.length; i++) drawCatParticle(ctx, cat.previewFx[i]);
     }
-
-    // Little preview particles (hearts from petting, etc.)
-    for (let i = 0; i < cat.previewFx.length; i++) drawCatParticle(ctx, cat.previewFx[i]);
 
     // Soft vignette + top light
     const grad = ctx.createLinearGradient(0, 0, 0, PREVIEW_H);
@@ -8952,9 +9218,10 @@
     }
     enterIdle(now, cat.reduced ? 99999 : catRand(2.6, 4.6), { quiet: true });
     const savedEnd = Number(cat.prefs.focusEndsAt) || 0;
-    if (savedEnd > wall && savedEnd <= wall + CAT_FOCUS_MS + 5000) {
+    const configuredDur = focusDurationMs();
+    if (savedEnd > wall && savedEnd <= wall + configuredDur + 5000) {
       // Resume a focus nap that was running when the page closed or reloaded: asleep in the focus corner.
-      cat.focus = { endsAt: savedEnd, duration: CAT_FOCUS_MS, startedAt: savedEnd - CAT_FOCUS_MS, text: '' };
+      cat.focus = { endsAt: savedEnd, duration: configuredDur, startedAt: savedEnd - configuredDur, text: '' };
       cancelCatHunt();
       hideCatSay();
       enterCatFocusSleep(now);
@@ -9189,6 +9456,9 @@
   function initCat() {
     if (cat.initialized) return;
     cat.initialized = true;
+    // The Chai card lives in the side rail now, so its preview scene is always
+    // "open" (the rail itself may be collapsed or stacked on small screens).
+    cat.panelOpen = true;
     cat.reduced = reducedMotion();
     cat.scale = catScaleFor(window.innerWidth);
     applyCatGeometry();
@@ -9242,7 +9512,7 @@
           nextSoundHintIn: cat.prefs.sound ? 0 : Math.max(0, Math.round(cat.nextSoundHintAt - now)),
           away: cat.away, leaving: cat.state === 'leave', focus: Boolean(cat.focus),
           hover: Boolean(cat.hover), bubbleLeft: Math.max(0, Math.round(cat.bubbleUntil - now)),
-          focusRemaining: catFocusRemaining(), focusDone: state.cat.focus,
+          focusRemaining: catFocusRemaining(), focusDone: state.cat.focus, focusMinutes: focusMinutes(),
           thought: Boolean(els.catThought && els.catThought.classList.contains('is-on')),
           focusTimer: els.catFocusTime ? els.catFocusTime.textContent : '',
           groveOpen: Boolean(els.groveDialog && els.groveDialog.open),
@@ -9253,7 +9523,7 @@
             return pose ? { x: Math.round(pose.x), y: Math.round(pose.y), sad: Boolean(pose.sad), sheet: pose.sheet, facing: pose.facing } : null;
           })(),
           focusPurrPlaying: Boolean(cat.audio && cat.audio.purrLoop),
-          prefs: { sound: cat.prefs.sound, soundChosen: Boolean(cat.prefs.soundChosen), roam: cat.prefs.roam, focusPurr: cat.prefs.focusPurr !== false, away: Boolean(cat.prefs.away) }
+          prefs: { sound: cat.prefs.sound, soundChosen: Boolean(cat.prefs.soundChosen), roam: cat.prefs.roam, focusPurr: cat.prefs.focusPurr !== false, away: Boolean(cat.prefs.away), focusMinutes: focusMinutes() }
         };
       },
       pet: () => petCat(),
@@ -9470,10 +9740,7 @@
   function bindEvents() {
     // Header — the top-bar Add task button is the single explicit way to add a task.
     els.quickAddBtn.addEventListener('click', () => openTaskModal({ mode: 'create' }));
-    els.groveBtn.addEventListener('click', () => openGrove(false));
-    if (els.searchBtn) els.searchBtn.addEventListener('click', openSearchDialog);
-    if (els.helpBtn) els.helpBtn.addEventListener('click', () => openHelp());
-    if (els.groveHelpBtn) els.groveHelpBtn.addEventListener('click', () => openHelp({ focusId: 'help-garden' }));
+    els.groveBtn.addEventListener('click', toggleGrove);
     if (els.searchDialog) {
       els.searchDialog.addEventListener('click', (event) => { if (event.target === els.searchDialog) closeSearchDialog(); });
       els.searchDialog.querySelectorAll('[data-search-close]').forEach((btn) => btn.addEventListener('click', closeSearchDialog));
@@ -9502,15 +9769,7 @@
     if (els.helpDialog) {
       els.helpDialog.addEventListener('click', (event) => { if (event.target === els.helpDialog) closeHelp(); });
       els.helpDialog.querySelectorAll('[data-help-close]').forEach((btn) => btn.addEventListener('click', closeHelp));
-      // Opened from the grove's "?" button: closing the guide returns focus to that button.
-      els.helpDialog.addEventListener('close', () => {
-        if (els.groveDialog && els.groveDialog.open && els.groveHelpBtn) els.groveHelpBtn.focus({ preventScroll: true });
-      });
     }
-    if (els.grovePanelBtn) els.grovePanelBtn.addEventListener('click', () => {
-      grove.zoomed = !grove.zoomed;
-      applyGroveView({ focusToggle: grove.zoomed, redraw: !grove.zoomed });
-    });
     els.groveDialog.addEventListener('click', (event) => { if (event.target === els.groveDialog) closeGrove(); });
     els.groveDialog.addEventListener('close', onGroveClosed);
     els.groveDialog.querySelectorAll('[data-grove-close]').forEach((btn) => btn.addEventListener('click', closeGrove));
@@ -9523,8 +9782,9 @@
       els.groveCanvas.addEventListener('pointercancel', onGrovePointerCancel);
       els.groveCanvas.addEventListener('wheel', onGroveWheel, { passive: false });
     }
-    if (els.groveFieldPrev) els.groveFieldPrev.addEventListener('click', () => groveGoToField(grove.fieldIndex - 1, { announce: true }));
-    if (els.groveFieldNext) els.groveFieldNext.addEventListener('click', () => groveGoToField(grove.fieldIndex + 1, { announce: true }));
+    if (els.groveFieldSelect) els.groveFieldSelect.addEventListener('change', () => {
+      groveGoToField(Number(els.groveFieldSelect.value) || 0, { announce: true });
+    });
     if (els.groveAddFieldBtn) els.groveAddFieldBtn.addEventListener('click', openFieldDialog);
     if (els.groveBoardBtn) els.groveBoardBtn.addEventListener('click', openBoardDialog);
     if (els.fieldDialog) {
@@ -9567,8 +9827,6 @@
     });
     els.nowBtn.addEventListener('click', jumpToNow);
     if (els.boardToggle) els.boardToggle.addEventListener('click', toggleBoard);
-    els.formatToggle.addEventListener('click', toggleTimeFormat);
-    if (els.themeToggle) els.themeToggle.addEventListener('click', toggleTheme);
 
     els.menuBtn.addEventListener('click', (event) => {
       event.stopPropagation();
@@ -9579,7 +9837,11 @@
       if (!item) return;
       const action = item.dataset.menu;
       setMenuOpen(false);
-      if (action === 'sync') onSyncMenuClick();
+      if (action === 'search') openSearchDialog();
+      else if (action === 'help') openHelp();
+      else if (action === 'format') toggleTimeFormat();
+      else if (action === 'theme') toggleTheme();
+      else if (action === 'sync') onSyncMenuClick();
       else if (action === 'unsync') disconnectSync();
       else if (action === 'export') exportBackup();
       else if (action === 'import') els.importFile.click();
@@ -9629,19 +9891,42 @@
     if (els.tasksToggle) els.tasksToggle.addEventListener('click', () => setTasksOpen(!ui.tasksOpen));
     if (els.tasksClose) els.tasksClose.addEventListener('click', () => setTasksOpen(false));
     if (els.tasksBackdrop) els.tasksBackdrop.addEventListener('click', () => setTasksOpen(false));
+    // Left navigation: filtered task views.
+    if (els.taskNav) {
+      els.taskNav.addEventListener('click', (event) => {
+        const viewBtn = event.target.closest('[data-task-view]');
+        if (viewBtn) setTaskView(viewBtn.dataset.taskView);
+      });
+    }
+    // Side rail: desktop show/hide, tablet drawer, focus timer controls.
+    if (els.railToggle) els.railToggle.addEventListener('click', toggleRail);
+    if (els.railClose) els.railClose.addEventListener('click', () => setRailOpen(false));
+    if (els.railBackdrop) els.railBackdrop.addEventListener('click', () => setRailOpen(false));
+    if (els.focusMinusBtn) els.focusMinusBtn.addEventListener('click', () => adjustFocusMinutes(-CAT_FOCUS_STEP_MIN));
+    if (els.focusPlusBtn) els.focusPlusBtn.addEventListener('click', () => adjustFocusMinutes(CAT_FOCUS_STEP_MIN));
+    if (els.focusStartBtn) els.focusStartBtn.addEventListener('click', () => {
+      unlockCatAudio();
+      startCatFocus();
+    });
+    if (els.focusEndBtn) els.focusEndBtn.addEventListener('click', () => {
+      unlockCatAudio();
+      cancelCatFocus();
+    });
     if (els.laneSwitch) {
       els.laneSwitch.addEventListener('click', (event) => {
         const btn = event.target.closest('[data-lane-tab]');
         if (btn) setBoardLane(btn.dataset.laneTab);
       });
     }
-    if (typeof mobileQuery.addEventListener === 'function') {
-      mobileQuery.addEventListener('change', () => {
-        if (!isMobileLayout()) setTasksOpen(false, { restoreFocus: false });
-        else syncTasksToggleUI();
-        applyBoardVisibility();
-      });
-    }
+    const onLayoutModeChange = () => {
+      if (!isMobileLayout()) setTasksOpen(false, { restoreFocus: false });
+      else syncTasksToggleUI();
+      if (!isRailDrawerLayout()) ui.railOpen = false;
+      applyBoardVisibility();
+      applyRailVisibility();
+    };
+    if (typeof mobileQuery.addEventListener === 'function') mobileQuery.addEventListener('change', onLayoutModeChange);
+    if (typeof railDrawerQuery.addEventListener === 'function') railDrawerQuery.addEventListener('change', onLayoutModeChange);
 
     // Board interactions — click an empty slot or drag across one to add a timed block there.
     els.timedArea.addEventListener('click', onLaneClick);
@@ -9742,24 +10027,31 @@
     els.deleteTaskBtn.addEventListener('click', deleteFromModal);
     if (els.completeTaskBtn) els.completeTaskBtn.addEventListener('click', completeFromModal);
 
-    // Small-screen to-do drawer: Escape closes it and Tab stays inside while it is open.
+    // Small-screen drawers (to-do on phones, Focus + Chai on tablets): Escape closes
+    // the drawer and Tab stays inside it while it is open.
     document.addEventListener('keydown', (event) => {
-      if (!ui.tasksOpen || !isMobileLayout()) return;
-      if (els.taskDialog.open || (els.groveDialog && els.groveDialog.open)) return;
+      const tasksDrawer = Boolean(ui.tasksOpen) && isMobileLayout();
+      const railDrawer = Boolean(ui.railOpen) && isRailDrawerLayout();
+      if (!tasksDrawer && !railDrawer) return;
+      if (els.taskDialog.open || (els.searchDialog && els.searchDialog.open) ||
+          (els.helpDialog && els.helpDialog.open) || (els.fieldDialog && els.fieldDialog.open) ||
+          (els.boardDialog && els.boardDialog.open)) return;
+      const panel = tasksDrawer ? els.tasksPanel : els.sideRail;
       if (event.key === 'Escape') {
-        if (event.defaultPrevented || cat.panelOpen || (els.menuPanel && !els.menuPanel.hidden)) return;
+        if (event.defaultPrevented || (els.menuPanel && !els.menuPanel.hidden)) return;
         event.preventDefault();
-        setTasksOpen(false);
+        if (tasksDrawer) setTasksOpen(false);
+        else setRailOpen(false);
         return;
       }
-      if (event.key !== 'Tab' || !els.tasksPanel) return;
-      const items = [...els.tasksPanel.querySelectorAll('button:not([disabled]):not([hidden]), input:not([disabled]), select:not([disabled]), [href], [tabindex]:not([tabindex="-1"])')]
+      if (event.key !== 'Tab' || !panel) return;
+      const items = [...panel.querySelectorAll('button:not([disabled]):not([hidden]), input:not([disabled]), select:not([disabled]), [href], [tabindex]:not([tabindex="-1"])')]
         .filter((el) => el.offsetParent !== null && !el.closest('[hidden]'));
       if (!items.length) return;
       const first = items[0];
       const last = items[items.length - 1];
       const active = document.activeElement;
-      if (!els.tasksPanel.contains(active)) {
+      if (!panel.contains(active)) {
         event.preventDefault();
         first.focus();
       } else if (event.shiftKey && active === first) {
@@ -9769,6 +10061,19 @@
         event.preventDefault();
         first.focus();
       }
+    });
+
+    // Escape leaves the dedicated Garden view (unless a modal dialog or menu is above it).
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || !isGroveOpen()) return;
+      if (els.taskDialog.open || (els.searchDialog && els.searchDialog.open) ||
+          (els.helpDialog && els.helpDialog.open) || (els.fieldDialog && els.fieldDialog.open) ||
+          (els.boardDialog && els.boardDialog.open)) return;
+      if (els.menuPanel && !els.menuPanel.hidden) return;
+      const target = event.target;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+      event.preventDefault();
+      closeGrove();
     });
 
     // Q opens quick add, / opens search, ? opens this guide — outside of fields and dialogs.
@@ -9920,8 +10225,8 @@
     // Blocks left unfinished when their day ended have already been swept into Inbox.
     const swept = sweepPastTasks();
     if (swept) state.updatedAt = Math.max(Date.now(), (state.updatedAt || 0) + 1);
-    if (ensureTodoBucketForMode(ui.todoView.group)) saveTodoView();
     applyBoardVisibility();
+    applyRailVisibility();
     bindEvents();
     renderAll();
     initCat();
@@ -9943,7 +10248,8 @@
           waterTiles: [...t.waterSet].sort(), bridgeTiles: [...t.bridgeSet].sort(),
           pathTiles: t.pathList.map(([x, y]) => x + ',' + y).sort(),
           peaks: t.peaks.map((p) => `${p.gx},${p.gy}:${p.size}`).sort(),
-          rocks: t.rocks.length
+          rocks: t.rocks.length,
+          hero: t.hero || GROVE_HERO_TILE
         };
       }),
       // Free tree plots of a field, in the order the garden would fill them (optional grid override for tests).

@@ -3409,3 +3409,921 @@ button.grove-chip:disabled { cursor: default; opacity: .45; }
   }
   .event, .now-line { transition: none !important; }
 }
+
+/* ==========================================================================
+   11. Three-column workspace layout refinement
+   --------------------------------------------------------------------------
+   Keeps the site typography and Monochrome/Botanical tokens. Adds:
+   - left sidebar: task-view nav + filtered to-do list
+   - centre stage: timeboard or the dedicated Pixel Grove view
+   - right side rail: Focus timer + Chai card + Chai settings
+   ========================================================================== */
+
+/* ---------- Workspace grid & visibility states ---------- */
+/* The old riseIn animation leaves an identity transform (and a filled opacity
+   animation) on .workspace, which traps fixed children like the tablet rail
+   drawer under its backdrop. Keep the workspace unlayered. */
+.workspace {
+  grid-template-columns: minmax(260px, 300px) minmax(0, 1fr) minmax(248px, 284px);
+  animation: none;
+}
+.stage {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.stage > .board-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.app.rail-hidden .workspace { grid-template-columns: minmax(260px, 320px) minmax(0, 1fr); }
+.app.rail-hidden .side-rail { display: none; }
+.app.board-hidden:not(.grove-open) .workspace {
+  grid-template-columns: minmax(0, 760px);
+  justify-content: center;
+}
+.app.board-hidden:not(.grove-open) .stage,
+.app.board-hidden:not(.grove-open) .side-rail { display: none; }
+.app.board-hidden:not(.grove-open) .rail-toggle { display: none; }
+
+/* Grove is a dedicated central view; the board steps aside while it is open. */
+.app.grove-open .board-panel { display: none; }
+.app.grove-open .workspace {
+  grid-template-columns: minmax(240px, 280px) minmax(0, 1fr) minmax(248px, 284px);
+  justify-content: stretch;
+}
+.app.grove-open.rail-hidden .workspace { grid-template-columns: minmax(240px, 280px) minmax(0, 1fr); }
+.app.grove-open.rail-hidden .side-rail { display: none; }
+
+/* ---------- Left navigation inside the task sidebar ---------- */
+.side-nav {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 10px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.side-nav-item {
+  width: 100%;
+  height: 32px;
+  padding: 0 9px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-2);
+  text-align: left;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: .002em;
+  transition: background .16s ease, color .16s ease, box-shadow .16s ease;
+}
+.side-nav-item .icon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--ink-3);
+  transition: color .16s ease;
+}
+.side-nav-item > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.side-nav-item > b {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.side-nav-item:hover { background: var(--surface); color: var(--ink); }
+.side-nav-item:hover .icon { color: var(--ink-2); }
+.side-nav-item[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+}
+.side-nav-item[aria-pressed="true"] .icon { color: var(--accent); }
+.side-nav-item[aria-pressed="true"] > b { color: var(--ink-2); }
+.side-nav-item:focus-visible { outline-offset: -2px; }
+:root:not([data-theme="light"]) .side-nav-item[aria-pressed="true"] {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+/* Heading: serif title + small uppercase sub-line, colour-coded per view. */
+.tasks-head-main { min-width: 0; }
+.tasks-sub {
+  margin: 2px 0 0 13px;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.tasks-column[data-view="inbox"] .tasks-head { --lane-color: var(--lane-inbox); }
+.tasks-column[data-view="today"] .tasks-head { --lane-color: var(--lane-today); }
+.tasks-column[data-view="upcoming"] .tasks-head { --lane-color: var(--lane-tomorrow); }
+.tasks-column[data-view="anytime"] .tasks-head { --lane-color: var(--lane-after); }
+.tasks-column[data-view="completed"] .tasks-head { --lane-color: var(--accent); }
+
+/* The sidebar leaves less room for the board, so the long Day-after heading
+   switches to its short form a little earlier than the old two-column shell. */
+@media (max-width: 1380px) {
+  .lane-long { display: none; }
+  .lane-short { display: inline; }
+}
+
+/* Completed cards: ticked checkbox, quiet struck title, hover actions remain. */
+.task-card.is-done { cursor: default; }
+.task-card.is-done .checkbox {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.task-card.is-done .checkbox .icon { opacity: 1; transform: scale(1); }
+.task-card.is-done .task-title { color: var(--ink-3); text-decoration: line-through; text-decoration-color: var(--border-strong); }
+.task-card.is-done .meta-done { color: var(--ink-4); }
+
+/* ---------- Centre stage: Pixel Grove as a dedicated view ---------- */
+.grove-view {
+  position: static;
+  inset: auto;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: hidden;
+  align-items: stretch;
+  justify-content: stretch;
+  overscroll-behavior: auto;
+}
+.grove-view[open] { display: flex; }
+.grove-view .grove-card {
+  width: 100%;
+  max-width: none;
+  min-height: 100%;
+  margin: 0;
+  padding: 22px 24px 18px;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: none;
+  animation: none;
+}
+.grove-view .grove-head { flex: none; margin-bottom: 12px; }
+.grove-view .grove-head h2 { font-size: clamp(27px, 2.4vw, 34px); }
+.grove-view .grove-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: none;
+  gap: 0;
+}
+.grove-view .grove-stage {
+  flex: none;
+  width: min(100%, calc((100dvh - 265px) * 12 / 7));
+  max-width: 100%;
+  margin-inline: auto;
+}
+/* One explicit biome selector on the island: "Selected [Meadow biome ▾]". */
+.grove-field-pick {
+  position: relative;
+  height: 24px;
+  padding: 0 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 6px;
+  background: var(--pastel-mint);
+  color: var(--ink);
+  cursor: pointer;
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.grove-field-label { color: var(--ink-2); }
+.grove-field-pick::after {
+  content: "";
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  border-right: 1.5px solid var(--ink-2);
+  border-bottom: 1.5px solid var(--ink-2);
+  transform: translateY(-72%) rotate(45deg);
+  pointer-events: none;
+}
+.grove-field-select {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 24px;
+  max-width: 148px;
+  margin: 0;
+  padding: 0 13px 0 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+.grove-field-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.grove-field-select option {
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  text-transform: none;
+}
+
+/* ---------- Right side rail: Focus timer + Chai ---------- */
+.side-rail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
+.rail-mobile-head { display: none; }
+.rail-close { width: 32px; height: 32px; }
+
+.focus-card {
+  flex: none;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--well);
+}
+.focus-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.focus-head-copy { min-width: 0; }
+.rail-kicker {
+  display: block;
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.focus-head h2 {
+  margin: 4px 0 0;
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: 22px;
+  line-height: 1.06;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+.focus-state {
+  flex: none;
+  margin-top: 1px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  white-space: nowrap;
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  transition: background .16s ease, border-color .16s ease, color .16s ease;
+}
+.focus-state.is-active {
+  background: var(--accent-tint);
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.focus-clock-row {
+  margin-top: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.focus-clock {
+  font-family: var(--font-mono);
+  font-size: 32px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: .01em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.focus-actions { display: flex; align-items: center; gap: 6px; }
+.focus-actions .btn { height: 34px; padding: 0 12px; gap: 6px; font-size: 12px; }
+.focus-actions .btn .icon { width: 14px; height: 14px; }
+.focus-actions .btn[hidden] { display: none; }
+.focus-progress {
+  height: 5px;
+  margin-top: 9px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--border);
+}
+.focus-progress i {
+  display: block;
+  width: 0%;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  transition: width .3s linear;
+}
+.focus-copy {
+  margin: 8px 0 0;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--ink-3);
+}
+
+/* Chai card sits in the rail rather than in the old Garden dialog grid. */
+.side-rail .chai-card { flex: none; padding: var(--space-3); }
+.side-rail .pet-actions { margin-top: 8px; }
+.side-rail .pet-act { height: 46px; padding: 3px 4px; gap: 1px; }
+.side-rail .pet-session {
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 4px;
+}
+.side-rail .pet-mini { height: 32px; padding: 0 8px; gap: 5px; font-size: 11.5px; }
+.side-rail .pet-mini .icon { width: 14px; height: 14px; }
+.side-rail .pet-mini small { font-size: 9.5px; }
+.side-rail .pet-id { margin-top: 8px; }
+.side-rail .pet-bond { margin-top: 10px; }
+.side-rail .grove-below { margin-top: 0; justify-content: stretch; }
+.side-rail .pet-toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+.side-rail .pet-toggle {
+  width: 100%;
+  height: 30px;
+  padding: 0 9px;
+  justify-content: flex-start;
+}
+.side-rail .pet-toggle b { margin-left: auto; }
+
+/* Backdrop is only used when the rail is an overlay drawer on tablets. */
+.rail-backdrop { display: none; }
+
+/* Narrow desktops: icon-only Focus pill keeps the top bar on one line. */
+@media (max-width: 1160px) {
+  .rail-toggle { width: 34px; padding: 0; }
+  .rail-toggle span { display: none; }
+}
+/* Tight tablet widths: trim the Now/Board pills to icons so the top bar still fits in one row. */
+@media (min-width: 781px) and (max-width: 860px) {
+  #nowBtn, #boardToggle { width: 34px; padding: 0; }
+  #nowBtn span, #boardToggle span { display: none; }
+  .topbar-right { gap: 5px; }
+}
+
+/* ---------- Responsive: tablet rail drawer (781–1024 px) ---------- */
+@media (min-width: 781px) and (max-width: 1024px) {
+  .workspace {
+    grid-template-columns: minmax(240px, 270px) minmax(0, 1fr);
+    gap: var(--workspace-gap);
+  }
+  .app.grove-open .workspace { grid-template-columns: minmax(240px, 270px) minmax(0, 1fr); }
+  .app.rail-hidden .workspace { grid-template-columns: minmax(240px, 270px) minmax(0, 1fr); }
+  .side-rail {
+    position: fixed;
+    top: calc(var(--topbar-h) + 14px);
+    right: 18px;
+    bottom: 18px;
+    width: 300px;
+    max-width: calc(100vw - 36px);
+    z-index: 95;
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-dialog);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateX(12px);
+    transition: transform .2s var(--ease), opacity .16s ease, visibility 0s linear .2s;
+  }
+  .app.rail-open .side-rail {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: none;
+    transition: transform .2s var(--ease), opacity .16s ease;
+  }
+  .app.rail-open .rail-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    background: var(--drawer-backdrop);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+  }
+  .rail-mobile-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex: none;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--font-pixel);
+    font-size: 8.5px;
+    font-weight: 700;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .app.rail-hidden .side-rail { display: flex; }
+  .app.grove-open.rail-hidden .side-rail { display: flex; }
+  .grove-view .grove-head h2 { font-size: 30px; }
+}
+
+/* ---------- Responsive: phones (<= 780 px) ---------- */
+@media (max-width: 780px) {
+  .app .workspace,
+  .app.rail-hidden .workspace,
+  .app.grove-open .workspace,
+  .app.grove-open.rail-hidden .workspace {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px;
+  }
+  .stage { flex: none; min-height: 0; }
+  .side-rail {
+    position: static;
+    width: auto;
+    max-width: none;
+    flex: none;
+    display: flex;
+    overflow: visible;
+    box-shadow: none;
+  }
+  .app.rail-hidden .side-rail,
+  .app.grove-open.rail-hidden .side-rail { display: flex; }
+  .rail-mobile-head { display: none; }
+  .rail-backdrop { display: none !important; }
+  .rail-toggle { display: none; }
+
+  /* The to-do drawer covers the panel top; keep the close button clear of nav rows. */
+  .side-nav { padding: 8px 10px 7px; }
+  .side-nav-item { height: 31px; }
+  .tasks-close { top: 10px; right: 10px; }
+  .tasks-panel .side-nav { padding-right: 48px; }
+
+  .board-panel { min-height: 540px; }
+  .grove-view { height: auto; overflow: visible; }
+  .grove-view[open] { display: flex; }
+  .grove-view .grove-card {
+    min-height: 0;
+    padding: 18px 14px 14px;
+  }
+  .grove-view .grove-head { margin-bottom: 12px; }
+  .grove-view .grove-head h2 { font-size: 30px; }
+  .grove-view .grove-stage,
+  .grove-view .grove-card.is-zoomed .grove-stage { width: 100%; }
+  .grove-view .grove-grid { flex: none; display: block; }
+  .grove-view .grove-foot { margin-top: 12px; }
+  .grove-view .grove-foot-actions { align-items: stretch; }
+  .grove-view .grove-done-btn { width: 100%; }
+}
+
+@media (max-width: 720px) {
+  .rail-toggle { display: none; }
+}
+
+@media (max-width: 480px) {
+  .side-rail { padding: 12px; }
+  .focus-card { padding: 12px; }
+  .focus-clock { font-size: 30px; }
+}
+
+/* ==========================================================================
+   12. Main-window typography — two fonts only
+   --------------------------------------------------------------------------
+   Everything outside the Garden view and its dialogs (the island view, the
+   field picker and the Garden board) uses just Plus Jakarta Sans and
+   Instrument Serif. Silkscreen and IBM Plex Mono stay inside the Garden
+   windows; the main workspace, rail, cat overlay, quick add, search, help
+   and menus never use them.
+   ========================================================================== */
+kbd,
+.live-clock, .ctl-format, .menu-item small, .meta-time, .lane-sub, .time-label,
+.event-time, .now-tag, .drop-ghost-text, .draft-label, .drag-tip, .toast-action,
+.nl-chip.is-time, .prio-code, .field-label, .control-time, .cal-weekdays span,
+.cal-day, .pet-act small, .pet-mini small, .search-date, .search-row-time,
+.help-keys kbd, .cat-thought-time, .tasks-toggle-count, .side-nav-item > b,
+.tasks-sub, .focus-clock { font-family: var(--font-sans); }
+
+.live-clock { font-size: 12px; font-weight: 600; letter-spacing: .01em; }
+.live-clock b { font-weight: 700; }
+.ctl-format { font-size: 11.5px; font-weight: 700; letter-spacing: .02em; }
+.menu-item small { font-size: 11px; font-weight: 600; letter-spacing: 0; }
+.meta-time { font-size: 11px; font-weight: 600; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.lane-sub, .tasks-sub { font-size: 10px; font-weight: 700; letter-spacing: .05em; }
+.time-label { font-weight: 600; letter-spacing: .01em; }
+.event-time { font-weight: 700; letter-spacing: .01em; }
+.now-tag, .drop-ghost-text, .draft-label { font-weight: 700; letter-spacing: .02em; }
+.drag-tip { font-weight: 600; letter-spacing: 0; }
+.toast-action { font-size: 12px; font-weight: 700; letter-spacing: 0; }
+.nl-chip.is-time { font-size: 11px; font-weight: 600; letter-spacing: 0; }
+.prio-code { font-size: 11px; font-weight: 700; letter-spacing: .02em; }
+.field-label { font-size: 10px; font-weight: 700; letter-spacing: .06em; }
+.control-time { font-size: 13px; font-weight: 600; letter-spacing: 0; }
+.cal-weekdays span { font-size: 10px; font-weight: 700; letter-spacing: .04em; }
+.cal-day { font-size: 12.5px; font-weight: 600; letter-spacing: 0; }
+.pet-act small, .pet-mini small { font-size: 10px; font-weight: 600; letter-spacing: 0; }
+.search-date, .search-row-time { font-weight: 600; letter-spacing: 0; }
+.help-keys kbd { font-weight: 700; letter-spacing: 0; }
+.cat-thought-time { font-size: 15px; font-weight: 700; letter-spacing: .01em; }
+.tasks-toggle-count { font-size: 10px; font-weight: 700; letter-spacing: 0; }
+.side-nav-item > b { font-size: 11.5px; font-weight: 700; letter-spacing: 0; }
+
+.grove-count, .pet-kicker, .pet-rank, .pet-bond-head, .pet-toggle b,
+.search-group-head, .help-item h3, .cat-say-kicker, .cat-thought-kicker,
+.rail-kicker, .focus-state, .rail-mobile-head { font-family: var(--font-sans); }
+
+.grove-count { font-size: 11px; font-weight: 700; letter-spacing: 0; }
+.pet-kicker { font-size: 10px; font-weight: 700; letter-spacing: .06em; }
+.pet-rank { font-size: 10px; font-weight: 700; letter-spacing: .06em; }
+.pet-bond-head { font-size: 10px; font-weight: 600; letter-spacing: .04em; }
+.pet-toggle b { font-size: 10px; font-weight: 700; letter-spacing: .02em; }
+.search-group-head { font-size: 10px; font-weight: 700; letter-spacing: .06em; }
+.help-item h3 { font-size: 10.5px; font-weight: 700; line-height: 1.6; letter-spacing: .07em; }
+.cat-say-kicker { font-size: 10px; font-weight: 700; letter-spacing: .07em; }
+.cat-thought-kicker { font-size: 9.5px; font-weight: 700; letter-spacing: .08em; }
+.rail-kicker { font-size: 10px; font-weight: 700; letter-spacing: .07em; }
+.focus-state { font-size: 10px; font-weight: 700; letter-spacing: .02em; }
+.rail-mobile-head { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; }
+
+/* The timer readout is the one serif moment in the rail, matching the editorial headings. */
+.focus-clock {
+  font-family: var(--font-serif);
+  font-size: 34px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 480px) {
+  .focus-clock { font-size: 32px; }
+}
+
+/* ==========================================================================
+   13. Sidebar windows & Garden inside the board stage (v46 refinement)
+   --------------------------------------------------------------------------
+   The five task views share one navigation window; below it, with a clear
+   gap, the active view's list lives in its own sage/green-bordered window at
+   the same place in every view. The old List/When/Priority switch is gone.
+   Garden replaces only the centre board stage (never the task sidebar or the
+   rail), and its full-width header carries the real Garden state.
+   ========================================================================== */
+
+/* ---------- Left column: nav window + separate list window ---------- */
+.tasks-column {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.side-nav-panel {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.tasks-column .side-nav-item {
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-2);
+  box-shadow: none;
+  transition: background .16s ease, color .16s ease, box-shadow .16s ease;
+}
+.tasks-column .side-nav-item .icon { color: var(--ink-3); }
+.tasks-column .side-nav-item:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.tasks-column .side-nav-item[aria-pressed="true"] {
+  background: var(--accent-tint);
+  color: var(--ink);
+  box-shadow: none;
+}
+.tasks-column .side-nav-item[aria-pressed="true"] .icon { color: var(--accent); }
+.tasks-column .side-nav-item[aria-pressed="true"] > b { color: var(--ink); }
+:root:not([data-theme="light"]) .tasks-column .side-nav-item[aria-pressed="true"] {
+  background: var(--surface-2);
+  box-shadow: none;
+}
+
+/* One-line view heading inside the list window: no subtitle row wasting height. */
+#tasksPanel .tasks-head {
+  height: 48px;
+  margin: 0;
+  padding: 0 var(--space-3);
+}
+#tasksPanel .tasks-head h1 { font-size: 26px; }
+#tasksPanel .tasks-head-main { display: flex; align-items: center; }
+.tasks-column .tasks-scroll { padding: var(--space-3); }
+.tasks-column .task-card + .task-card { margin-top: var(--space-2); }
+
+/* The task list is a separate window below the navigation window, outlined
+   with the neutral hairline (no green border around the list scroll area). */
+#tasksPanel .tasks-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  border-color: var(--border);
+}
+.tasks-column .panel-drop-veil { inset: 4px; }
+.tasks-column.is-drop-target .panel-drop-veil { opacity: 1; }
+
+/* Board hidden: the navigation window sits beside the list, so the list window
+   takes the full vertical height of the workspace instead of stacking under it. */
+.app.board-hidden:not(.grove-open) .tasks-column {
+  display: grid;
+  grid-template-columns: 188px minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: stretch;
+}
+.app.board-hidden:not(.grove-open) .side-nav-panel { align-self: start; }
+
+/* ---------- Garden fills the centre board stage only ---------- */
+.grove-view .grove-card {
+  padding: var(--space-3);
+}
+.grove-view .grove-head {
+  margin-bottom: 8px;
+  padding-right: 42px;
+  gap: 10px;
+}
+.grove-view .grove-head h2 { font-size: clamp(24px, 2.1vw, 30px); }
+.grove-head-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.grove-view .grove-head .grove-hud {
+  position: static;
+  top: auto;
+  left: auto;
+  pointer-events: none;
+}
+.grove-view .grove-head .grove-hud b { font-size: 10.5px; }
+.grove-view .grove-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.grove-view .grove-stage,
+.grove-view .grove-card.is-zoomed .grove-stage {
+  width: min(100%, calc((100dvh - 190px) * 12 / 7));
+  max-width: 100%;
+}
+
+/* ---------- Phones: the window stack is the drawer ---------- */
+@media (max-width: 780px) {
+  .app .workspace { padding: 12px; }
+  .tasks-column {
+    position: fixed;
+    top: 62px;
+    left: 10px;
+    right: 10px;
+    bottom: 12px;
+    width: auto;
+    max-width: 440px;
+    height: auto;
+    min-height: 0;
+    margin: 0 auto;
+    z-index: 90;
+    gap: 10px;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(10px) scale(.985);
+    transform-origin: 50% 0;
+    transition: transform .2s var(--ease), opacity .16s ease, visibility 0s linear .2s;
+  }
+  .app.tasks-open .tasks-column {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: none;
+    transition: transform .2s var(--ease), opacity .16s ease;
+  }
+  #tasksPanel .tasks-panel {
+    position: static;
+    inset: auto;
+    width: auto;
+    max-width: none;
+    height: auto;
+    margin: 0;
+    z-index: auto;
+    flex: 1 1 auto;
+    opacity: inherit;
+    visibility: inherit;
+    pointer-events: inherit;
+    transform: none;
+    box-shadow: none;
+    transition: none;
+  }
+  .tasks-column .side-nav-panel { padding: var(--space-3); padding-right: 46px; }
+  #tasksClose {
+    display: inline-flex;
+    position: absolute;
+    top: 12px;
+    right: 10px;
+    z-index: 4;
+  }
+  .tasks-head { padding-right: 8px; }
+
+  .grove-view .grove-card { padding: var(--space-3); }
+  .grove-view .grove-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding-right: 38px;
+    margin-bottom: 8px;
+  }
+  .grove-view .grove-head h2 { font-size: 26px; }
+  .grove-head-right { gap: 6px; }
+  .grove-view .grove-head .grove-hud { padding: 5px 7px; font-size: 8px; gap: 5px; }
+  .grove-view .grove-head .grove-hud b { font-size: 9.5px; }
+  .grove-view .grove-stage,
+  .grove-view .grove-card.is-zoomed .grove-stage { width: 100%; }
+  .grove-view .grove-grid { flex: none; display: block; }
+  .grove-close-x { top: 10px; right: 10px; }
+}
+
+/* ==========================================================================
+   14. Chai card — tidy, compact and uncluttered
+   --------------------------------------------------------------------------
+   One equal four-tile action row (Pet / Treat / Play / Go away) and one
+   compact three-toggle settings strip inside the card, separated by a
+   hairline. When Chai is away the action grid and settings strip hide and
+   the away box takes their place.
+   ========================================================================== */
+.side-rail .chai-card .pet-actions {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 10px;
+}
+.side-rail .chai-card .pet-act {
+  height: 46px;
+  padding: 5px 2px 4px;
+  gap: 3px;
+  font-size: 10.5px;
+  line-height: 1.1;
+}
+.side-rail .chai-card .pet-act .icon {
+  width: 21px;
+  height: 21px;
+  padding: 3px;
+  border-radius: 5px;
+}
+.side-rail .chai-card .pet-act small { top: 4px; right: 5px; font-size: 8.5px; }
+.side-rail .chai-card .pet-act-away .icon { background: var(--surface-2); color: var(--ink-2); }
+.side-rail .chai-card .pet-away-box { margin-top: 10px; }
+
+.side-rail .chai-card .grove-below {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  justify-content: stretch;
+}
+.side-rail .chai-card .grove-below[hidden] { display: none; }
+/* Less copy in the rail: a short Focus heading and a name + rank line only. */
+.focus-card .focus-head { align-items: center; }
+.focus-card .focus-head h2 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1;
+}
+.focus-card .focus-clock-row {
+  margin-top: 10px;
+  flex-wrap: wrap;
+  row-gap: 8px;
+  gap: 6px 8px;
+}
+.focus-card .focus-progress { margin-top: 10px; }
+.focus-clock-group {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.focus-step {
+  min-width: 30px;
+  height: 26px;
+  padding: 0 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  transition: background .16s ease, border-color .16s ease, color .16s ease;
+}
+.focus-step:hover:not(:disabled) {
+  background: var(--surface-2);
+  border-color: var(--ink-4);
+  color: var(--ink);
+}
+.focus-step:active:not(:disabled) { transform: translateY(1px); }
+.focus-step:disabled { cursor: default; opacity: .38; }
+.focus-card .focus-actions { margin-left: auto; }
+.side-rail .chai-card .pet-id { margin-top: 10px; }
+.side-rail .chai-card .pet-name { margin-top: 0; }
+.side-rail .chai-card .pet-bond { margin-top: 8px; }
+.side-rail .chai-card .pet-bond-head { text-transform: none; letter-spacing: .02em; }
+.side-rail .chai-card .pet-bond-head .pet-rank {
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.side-rail .chai-card .pet-away-box { padding: 10px; gap: 8px 10px; }
+.side-rail .chai-card .pet-away-copy strong { font-size: 18px; }
+.side-rail .chai-card .pet-call-btn { height: 34px; }
+
+.side-rail .chai-card .pet-toggles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+}
+.side-rail .chai-card .pet-toggle {
+  width: 100%;
+  height: 28px;
+  padding: 0 4px;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 6px;
+  font-size: 10.5px;
+}
+.side-rail .chai-card .pet-toggle .icon { width: 12px; height: 12px; }
+.side-rail .chai-card .pet-toggle b { display: none; }
