@@ -11,6 +11,7 @@
      place: 'inbox',                // undated tasks live only in Inbox
      start: minutes from midnight | null,
      duration: minutes | null,
+     priority: 1 | 2 | 3 | 4 | null, // P1 Critical, P2 High, P3 Normal, P4 Low
      color: legacy grove-tree tint key (tasks are coloured by lane, not by this)
    }
 
@@ -38,9 +39,9 @@
   const MAX_DURATION = END_MIN - START_MIN;
   const STORAGE_KEY = 'tdtb.state.v2';
   const DEVICE_KEY = 'tdtb.device.v1';
-  const APP_VERSION = 7;
+  const APP_VERSION = 8;
   // Must match CACHE in sw.js. The build watchdog reloads an open window when sw.js moves on.
-  const APP_BUILD = 'tdtb-v37';
+  const APP_BUILD = 'tdtb-v45';
   const DEVICE_ID = getDeviceId();
   const TREE_MIN_MINUTES = 25;
   const GROVE_LEVEL_SIZE = 5;
@@ -67,6 +68,10 @@
   // Appearance is device-local (not part of the synced state). Monochrome (dark) is the default.
   const THEME_KEY = 'tdtb.theme.v1';
   const THEME_COLORS = { dark: '#1d1e20', light: '#ffffff' };
+  // To-do list organisation is also device-local: { group, whenTab, priorityTab }.
+  const TODO_VIEW_KEY = 'tdtb.todo.view.v3';
+  // Whether the timeboard is hidden on desktop (device-local): 'hidden' or 'shown'.
+  const BOARD_KEY = 'tdtb.board.v1';
 
   const DAYS_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const DAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -107,6 +112,69 @@
     return LEGACY_COLORS[raw] || 'gray';
   }
   const DURATIONS = [15, 25, 30, 45, 60, 75, 90, 105, 120, 150, 180, 210, 240, 300, 360, 420, 480];
+
+  // Priority: P1 Critical → P4 Low. Unset tasks have priority null (styled like P4 when needed).
+  const PRIORITIES = {
+    1: { id: 1, key: 'p1', short: 'P1', label: 'Critical', color: '#DC2626', background: '#FEE2E2' },
+    2: { id: 2, key: 'p2', short: 'P2', label: 'High', color: '#EA580C', background: '#FFEDD5' },
+    3: { id: 3, key: 'p3', short: 'P3', label: 'Normal', color: '#2563EB', background: '#DBEAFE' },
+    4: { id: 4, key: 'p4', short: 'P4', label: 'Low', color: '#6B7280', background: '#E5E7EB' }
+  };
+
+  function normalizePriority(value) {
+    if (value === null || value === undefined || value === '') return null;
+    if (window.TDTBNatural && typeof window.TDTBNatural.normalizePriority === 'function') {
+      return window.TDTBNatural.normalizePriority(value);
+    }
+    const n = Number(value);
+    return Number.isInteger(n) && n >= 1 && n <= 4 ? n : null;
+  }
+
+  function priorityInfo(value) {
+    const n = normalizePriority(value);
+    return n ? PRIORITIES[n] : null;
+  }
+
+  function priorityRank(task) {
+    return task && task.priority ? task.priority : 3;
+  }
+
+  function priorityBadgeHTML(priority, cls = 'meta-prio', compact = false) {
+    const info = priorityInfo(priority);
+    if (!info) return '';
+    const text = compact ? info.short : `${info.short} ${info.label}`;
+    return `<span class="${cls}" style="color:${info.color};background:${info.background}">${esc(text)}</span>`;
+  }
+
+  // To-do organisation: view modes (List first, the default) and the tabs inside When / Priority.
+  const TODO_GROUP_MODES = ['list', 'when', 'priority'];
+  // `tab` is the short label shown in the tab row; `label` is the full name
+  // used for the tooltip and screen readers.
+  const TODO_WHEN_DEFS = [
+    { key: 'overdue', tab: 'Late', label: 'Overdue', dot: 'var(--notice)' },
+    { key: 'today', tab: 'Today', label: 'Today', dot: LANES.today.color },
+    { key: 'tomorrow', tab: 'Tom', label: 'Tomorrow', dot: LANES.tomorrow.color },
+    { key: 'after', tab: 'After', label: 'Day after', dot: LANES.after.color },
+    { key: 'week', tab: 'Week', label: 'This week', dot: 'var(--accent)' },
+    { key: 'later', tab: 'Later', label: 'Later', dot: 'var(--ink-4)' },
+    { key: 'unscheduled', tab: 'No date', label: 'No date', dot: LANES.inbox.color }
+  ];
+  const TODO_PRIORITY_DEFS = [
+    { key: 'p1', tab: 'P1', label: 'P1 Critical', dot: PRIORITIES[1].color },
+    { key: 'p2', tab: 'P2', label: 'P2 High', dot: PRIORITIES[2].color },
+    { key: 'p3', tab: 'P3', label: 'P3 Normal', dot: PRIORITIES[3].color },
+    { key: 'p4', tab: 'P4', label: 'P4 Low', dot: PRIORITIES[4].color },
+    { key: 'none', tab: 'No priority', label: 'No priority', dot: 'var(--ink-4)' }
+  ];
+  const TODO_WHEN_EMPTY = {
+    overdue: ['Nothing overdue.', 'Inbox tasks past their date will appear here.'],
+    today: ['Nothing today.', 'Timed blocks and tasks due today will appear here.'],
+    tomorrow: ['Nothing tomorrow.', 'Timed blocks and tasks due tomorrow will appear here.'],
+    after: ['Nothing for the day after.', 'Timed blocks and tasks due the day after tomorrow will appear here.'],
+    week: ['Nothing else this week.', 'Tasks due in the next seven days will appear here.'],
+    later: ['Nothing further out.', 'Tasks more than a week away will appear here.'],
+    unscheduled: ['No undated tasks.', 'Inbox tasks without a target date will appear here.']
+  };
 
   /* ------------------------------------------------------------------------
      Small utilities
@@ -505,6 +573,7 @@
       start,
       duration,
       dueDate,
+      priority: normalizePriority(raw.priority),
       color,
       order: Number.isFinite(Number(raw.order)) ? Number(raw.order) : index + 1
     };
@@ -641,10 +710,35 @@
   }
 
   /* ------------------------------------------------------------------------
-     Starter plan — website build: no preloaded data, first launch starts empty
+     Starter plan (first launch / "Restore starter plan")
      ------------------------------------------------------------------------ */
   function seedTasks() {
-    return [];
+    const today = todayKey();
+    const tomorrow = addDaysKey(today, 1);
+    const after = addDaysKey(today, 2);
+    const now = Date.now();
+    const rows = [
+      { title: 'Morning review & inbox triage', date: today, start: 8 * 60, duration: 30, color: 'blue', done: true, completedAt: now - 45 * 60 * 1000 },
+      { title: 'Deep work — ship the launch draft', date: today, start: 9 * 60, duration: 90, color: 'green' },
+      { title: 'Stand-up with the team', date: today, start: 11 * 60, duration: 30, color: 'blue' },
+      { title: 'Design review — v2 dashboard', date: today, start: 13 * 60 + 30, duration: 90, color: 'yellow' },
+      { title: 'Reply to pending emails', date: today, start: 16 * 60, duration: 45, color: 'gray' },
+      { title: 'Plan the day & triage inbox', date: tomorrow, start: 9 * 60 + 30, duration: 45, color: 'blue' },
+      { title: 'Client presentation prep', date: tomorrow, start: 11 * 60, duration: 90, color: 'red' },
+      { title: 'Build sprint — core flow', date: tomorrow, start: 14 * 60, duration: 90, color: 'green' },
+      { title: 'Renew domain & SSL certificates', date: after, start: 10 * 60, duration: 60, color: 'red' },
+      { title: 'Book annual health checkup', date: after, start: 12 * 60 + 30, duration: 45, color: 'yellow' },
+      { title: 'Research a backup laptop', date: after, start: 15 * 60 + 30, duration: 45, color: 'gray' },
+      { title: 'Read "Make Time" notes', place: 'inbox', color: 'gray' },
+      { title: 'Update portfolio case study', place: 'inbox', dueDate: addDaysKey(today, 4), color: 'gray' },
+      { title: 'Buy a new desk lamp', place: 'inbox', dueDate: addDaysKey(today, 9), color: 'gray' }
+    ];
+    return rows.map((row, index) => normalizeTask({
+      ...row,
+      id: uid(),
+      createdAt: now - (rows.length - index) * 60000,
+      order: index + 1
+    }, index));
   }
 
   /* ------------------------------------------------------------------------
@@ -672,8 +766,10 @@
     format: state.settings.timeFormat === '12' ? '12' : '24',
     lastDayKey: todayKey(),
     boardLane: 'today',      // daily / tomorrow / after: the day shown on small single-lane screens
+    boardHidden: readBoardHidden(), // desktop: timeboard hidden so the to-do list takes the workspace
     tasksOpen: false,        // to-do drawer (small screens only)
-    theme: readStoredTheme() // 'dark' (graphite, default) or 'light'
+    theme: readStoredTheme(), // 'dark' (graphite, default) or 'light'
+    todoView: readTodoView()  // to-do view mode and active tabs (device-local)
   };
 
   const mobileQuery = window.matchMedia ? window.matchMedia('(max-width: 780px)') : { matches: false };
@@ -735,6 +831,7 @@
     els.app = $('#app');
     els.liveClock = $('#liveClock');
     els.nowBtn = $('#nowBtn');
+    els.boardToggle = $('#boardToggle');
     els.formatToggle = $('#formatToggle');
     els.themeToggle = $('#themeToggle');
     els.searchBtn = $('#searchBtn');
@@ -756,6 +853,8 @@
     els.tasksToggleCount = $('#tasksToggleCount');
     els.tasksBackdrop = $('#tasksBackdrop');
     els.topbar = $('.topbar');
+    els.tasksGroupSwitch = $('#tasksGroupSwitch');
+    els.tasksBuckets = $('#tasksBuckets');
     els.tasksScroll = $('#tasksScroll');
 
     els.subToday = $('#subToday');
@@ -781,7 +880,10 @@
     els.modalTitle = $('#modalTitle');
     els.taskTitle = $('#taskTitle');
     els.titleError = $('#titleError');
+    els.nlHint = $('#nlHint');
+    els.nlPreview = $('#nlPreview');
     els.destGrid = $('#destGrid');
+    els.prioRow = $('#prioRow');
     els.timedFields = $('#timedFields');
     els.taskStart = $('#taskStart');
     els.timeError = $('#timeError');
@@ -1553,10 +1655,12 @@
       `--ev-color:${color.color}`,
       `--ev-deep:${color.deep}`
     ].join(';');
-    const aria = `${task.title}. ${LANES[lane].label}, ${range}. Press Enter to edit.`;
+    const prio = priorityInfo(task.priority);
+    const prioBadge = priorityBadgeHTML(task.priority, 'event-prio', true);
+    const aria = `${task.title}${prio ? `, ${prio.short} ${prio.label}` : ''}. ${LANES[lane].label}, ${range}. Press Enter to edit.`;
 
     return `<div class="${classes.join(' ')}" role="button" tabindex="0" draggable="false" data-id="${task.id}" aria-label="${esc(aria)}" style="${style}">
-      <div class="event-body"><span class="event-time">${esc(range)}</span><span class="event-title">${esc(task.title)}</span></div>
+      <div class="event-body"><span class="event-time">${esc(range)}${prioBadge ? ' ' + prioBadge : ''}</span><span class="event-title">${esc(task.title)}</span></div>
       <span class="event-resize" aria-hidden="true"></span>
     </div>`;
   }
@@ -1615,11 +1719,14 @@
     const lane = laneOf(task);
     const tone = LANES[lane];
     let dot = 'is-inbox';
-    const laneLabel = tone.short;
+    let laneLabel = tone.short;
     let clock = '';
 
     if (isTimedLane(lane)) {
       dot = lane === 'today' ? 'is-today' : lane === 'tomorrow' ? 'is-tomorrow' : 'is-after';
+      // Blocks dated past the day after tomorrow share the Day-after lane on the
+      // board, but in the list they show their real date so "Later" makes sense.
+      if (lane === 'after' && task.date && task.date > addDaysKey(todayKey(), 2)) laneLabel = fmtDueDate(task.date);
       clock = `<span class="meta-time">${esc(fmtTimeRange(task.start, task.duration || DEFAULT_DUR))}</span>`;
     } else if (task.dueDate) {
       const overdue = task.dueDate < todayKey();
@@ -1627,11 +1734,12 @@
     }
 
     const title = esc(task.title);
+    const prioBadge = priorityBadgeHTML(task.priority, 'meta-prio');
     return `<article class="task-card" draggable="true" data-id="${task.id}" style="--card-color:${tone.color};--card-deep:${tone.deep}">
       <button class="checkbox" type="button" role="checkbox" aria-checked="false" draggable="false" data-action="toggle" aria-label="${esc(`Mark ${task.title} as done`)}">${icon('check')}</button>
       <div class="task-main">
         <button class="task-title" type="button" draggable="false" data-action="edit">${title}</button>
-        <div class="task-meta"><span class="meta-dot ${dot}"></span><span class="meta-lane">${laneLabel}</span>${clock}</div>
+        <div class="task-meta"><span class="meta-dot ${dot}"></span><span class="meta-lane">${laneLabel}</span>${clock}${prioBadge}</div>
       </div>
       <div class="task-actions">
         <button class="task-action" type="button" draggable="false" data-action="delete" aria-label="${esc(`Delete ${task.title}`)}">${icon('trash')}</button>
@@ -1645,6 +1753,229 @@
       <p class="empty-title">Nothing on your list.</p>
       <p class="empty-text">Use <b>Add task</b> in the top bar, or press <b>Q</b>.</p>
     </div>`;
+  }
+
+  /* ------------------------------------------------------------------------
+     To-do list organisation — List, and When / Priority tabs
+     ------------------------------------------------------------------------ */
+  function normalizeTodoGroup(value) {
+    return TODO_GROUP_MODES.includes(value) ? value : 'list';
+  }
+
+  function todoDefsFor(mode) {
+    if (mode === 'when') return TODO_WHEN_DEFS;
+    if (mode === 'priority') return TODO_PRIORITY_DEFS;
+    return [];
+  }
+
+  function normalizeTodoBucket(mode, value) {
+    const defs = todoDefsFor(mode);
+    const key = value == null ? '' : String(value);
+    if (defs.some((def) => def.key === key)) return key;
+    return mode === 'priority' ? 'p1' : 'today';
+  }
+
+  function readTodoView() {
+    const view = { group: 'list', whenTab: 'today', priorityTab: 'p1' };
+    try {
+      const raw = JSON.parse(localStorage.getItem(TODO_VIEW_KEY) || 'null');
+      if (raw && typeof raw === 'object') {
+        view.group = normalizeTodoGroup(raw.group);
+        view.whenTab = normalizeTodoBucket('when', raw.whenTab);
+        view.priorityTab = normalizeTodoBucket('priority', raw.priorityTab);
+      }
+    } catch (err) { /* defaults */ }
+    return view;
+  }
+
+  function saveTodoView() {
+    try { localStorage.setItem(TODO_VIEW_KEY, JSON.stringify(ui.todoView)); } catch (err) { /* view still applies for this tab */ }
+  }
+
+  function todoPriorityKey(task) {
+    const n = normalizePriority(task && task.priority);
+    return n ? `p${n}` : 'none';
+  }
+
+  // When tabs: Overdue, Today, Tomorrow, Day after, This week (next 7 days),
+  // Later (beyond a week) and No date.
+  function todoWhenKey(task) {
+    const today = todayKey();
+    const tomorrow = addDaysKey(today, 1);
+    const after = addDaysKey(today, 2);
+    const weekEnd = addDaysKey(today, 7);
+    if (task.date) {
+      if (task.date <= today) return 'today';
+      if (task.date === tomorrow) return 'tomorrow';
+      if (task.date === after) return 'after';
+      if (task.date <= weekEnd) return 'week';
+      return 'later';
+    }
+    if (task.dueDate) {
+      if (task.dueDate < today) return 'overdue';
+      if (task.dueDate === today) return 'today';
+      if (task.dueDate === tomorrow) return 'tomorrow';
+      if (task.dueDate === after) return 'after';
+      if (task.dueDate <= weekEnd) return 'week';
+      return 'later';
+    }
+    return 'unscheduled';
+  }
+
+  function todoBucketKey(task, mode) {
+    return mode === 'priority' ? todoPriorityKey(task) : todoWhenKey(task);
+  }
+
+  function todoActiveBucket(mode = ui.todoView.group) {
+    return mode === 'priority' ? ui.todoView.priorityTab : ui.todoView.whenTab;
+  }
+
+  function setTodoActiveBucket(mode, key) {
+    if (mode === 'priority') ui.todoView.priorityTab = normalizeTodoBucket('priority', key);
+    else if (mode === 'when') ui.todoView.whenTab = normalizeTodoBucket('when', key);
+  }
+
+  // When entering When/Priority, open the first tab that actually has tasks if
+  // the remembered one is empty (When hides empty tabs; Priority can still be
+  // parked on an empty one by clicking it).
+  function ensureTodoBucketForMode(mode) {
+    if (mode !== 'when' && mode !== 'priority') return false;
+    const defs = todoDefsFor(mode);
+    const current = todoActiveBucket(mode);
+    const counts = {};
+    state.tasks.forEach((task) => {
+      if (task.done) return;
+      const key = todoBucketKey(task, mode);
+      counts[key] = (counts[key] || 0) + 1;
+    });
+    if (counts[current]) return false;
+    const first = defs.find((def) => counts[def.key] > 0);
+    if (!first) return false;
+    setTodoActiveBucket(mode, first.key);
+    return true;
+  }
+
+  function todoWhenRank(task) {
+    const index = TODO_WHEN_DEFS.findIndex((def) => def.key === todoWhenKey(task));
+    return index < 0 ? TODO_WHEN_DEFS.length : index;
+  }
+
+  // Flat List mode: priority first (unset reads as Normal), then entry order.
+  function compareTodoList(a, b) {
+    return priorityRank(a) - priorityRank(b) || a.order - b.order || a.createdAt - b.createdAt;
+  }
+
+  // Inside a When group: timed blocks by start, then undated/Inbox tasks by due date and priority.
+  function compareTodoWithinWhen(a, b) {
+    const aTimed = Boolean(a.date) && a.start != null;
+    const bTimed = Boolean(b.date) && b.start != null;
+    if (aTimed && bTimed) {
+      return String(a.date).localeCompare(String(b.date)) || a.start - b.start ||
+        priorityRank(a) - priorityRank(b) || a.order - b.order || a.createdAt - b.createdAt;
+    }
+    if (aTimed !== bTimed) return aTimed ? -1 : 1;
+    return String(a.dueDate || '9999-12-31').localeCompare(String(b.dueDate || '9999-12-31')) ||
+      priorityRank(a) - priorityRank(b) || a.order - b.order || a.createdAt - b.createdAt;
+  }
+
+  // Inside a Priority group: the same When order (Overdue → Today → … → No date), then time/priority.
+  function compareTodoWithinPriority(a, b) {
+    const when = todoWhenRank(a) - todoWhenRank(b);
+    if (when) return when;
+    const aTimed = Boolean(a.date) && a.start != null;
+    const bTimed = Boolean(b.date) && b.start != null;
+    if (aTimed && bTimed) {
+      return String(a.date).localeCompare(String(b.date)) || a.start - b.start ||
+        a.order - b.order || a.createdAt - b.createdAt;
+    }
+    if (aTimed !== bTimed) return aTimed ? -1 : 1;
+    return String(a.dueDate || '9999-12-31').localeCompare(String(b.dueDate || '9999-12-31')) ||
+      a.order - b.order || a.createdAt - b.createdAt;
+  }
+
+  function todoBucketsHTML(open) {
+    const mode = ui.todoView.group;
+    let defs = todoDefsFor(mode);
+    if (!defs.length) return '';
+    // In When, empty buckets are left out so only useful tabs remain and the
+    // short labels always fit on one line. Priority keeps all five tabs.
+    if (mode === 'when') {
+      const present = new Set(open.map((task) => todoWhenKey(task)));
+      defs = defs.filter((def) => present.has(def.key));
+    }
+    const active = todoActiveBucket(mode);
+    return defs.map((def) => {
+      const selected = def.key === active;
+      const text = def.tab || def.label;
+      return `<button class="bucket-tab" type="button" data-todo-bucket="${esc(def.key)}" aria-pressed="${selected}" aria-label="${esc(def.label)}" title="${esc(def.label)}"><span class="bucket-dot" style="background:${def.dot}" aria-hidden="true"></span><span>${esc(text)}</span></button>`;
+    }).join('');
+  }
+
+  function emptyBucketHTML(mode, def) {
+    let title = 'No tasks here.';
+    let text = 'Tasks that belong here will show up in this tab.';
+    if (mode === 'priority') {
+      if (def.key === 'none') {
+        title = 'No unprioritised tasks.';
+        text = 'Tasks without a priority will appear here.';
+      } else {
+        title = `Nothing marked ${def.label}.`;
+        text = `Tasks marked ${def.label} will appear here.`;
+      }
+    } else {
+      const copy = TODO_WHEN_EMPTY[def.key];
+      if (copy) { title = copy[0]; text = copy[1]; }
+    }
+    return `<div class="empty task-empty-bucket">
+      <span class="empty-icon">${icon('list')}</span>
+      <p class="empty-title">${esc(title)}</p>
+      <p class="empty-text">${esc(text)}</p>
+    </div>`;
+  }
+
+  function renderTodoBuckets(open) {
+    if (!els.tasksBuckets) return;
+    const mode = ui.todoView.group;
+    const grouped = mode === 'when' || mode === 'priority';
+    const html = grouped ? todoBucketsHTML(open) : '';
+    els.tasksBuckets.hidden = !grouped || !html;
+    els.tasksBuckets.setAttribute('aria-label', grouped ? `${mode === 'priority' ? 'Priority' : 'When'} tabs` : 'Tabs');
+    els.tasksBuckets.innerHTML = html;
+  }
+
+  function syncTodoToolsUI() {
+    if (els.tasksGroupSwitch) {
+      els.tasksGroupSwitch.querySelectorAll('[data-todo-group]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.todoGroup === ui.todoView.group));
+      });
+    }
+  }
+
+  function setTodoGroup(mode) {
+    const next = normalizeTodoGroup(mode);
+    if (ui.todoView.group === next) return;
+    ui.todoView.group = next;
+    ensureTodoBucketForMode(next);
+    saveTodoView();
+    renderTasks();
+    els.tasksScroll.scrollTop = 0;
+  }
+
+  function setTodoBucket(key) {
+    const mode = ui.todoView.group;
+    if (mode !== 'when' && mode !== 'priority') return;
+    const next = normalizeTodoBucket(mode, key);
+    if (todoActiveBucket(mode) === next) return;
+    const hadFocus = Boolean(document.activeElement && document.activeElement.matches && document.activeElement.matches('[data-todo-bucket]'));
+    setTodoActiveBucket(mode, next);
+    saveTodoView();
+    renderTasks();
+    els.tasksScroll.scrollTop = 0;
+    // The tabs are re-rendered, so keep keyboard focus on the chosen tab.
+    if (hadFocus && els.tasksBuckets) {
+      const btn = els.tasksBuckets.querySelector(`[data-todo-bucket="${cssEscape(next)}"]`);
+      if (btn) btn.focus({ preventScroll: true });
+    }
   }
 
   // Small screens show one daylane at a time; the day switcher on the board picks it.
@@ -1696,12 +2027,48 @@
     }
   }
 
-  // One simple list: only the things still to do. Completing a task removes it
-  // from the list (the toast's Undo brings it straight back); finished tasks
-  // stay in the saved data so the grove still counts them.
+  // Only the things still to do: completing a task removes it from the list (the
+  // toast's Undo brings it straight back); finished tasks stay in the saved data
+  // so the grove still counts them. The list opens flat (List, sorted by
+  // priority), and can switch to When or Priority tabs that each show one bucket.
   function renderTasks() {
-    const open = state.tasks.filter((t) => !t.done).sort((a, b) => a.order - b.order || a.createdAt - b.createdAt);
-    els.tasksScroll.innerHTML = open.length ? open.map(openCardHTML).join('') : emptyOpenHTML();
+    const open = state.tasks.filter((t) => !t.done);
+    const view = ui.todoView;
+    let html = '';
+
+    if (!open.length) {
+      html = emptyOpenHTML();
+    } else if (view.group === 'list') {
+      html = open.slice().sort(compareTodoList).map(openCardHTML).join('');
+    } else {
+      const priorityMode = view.group === 'priority';
+      const defs = priorityMode ? TODO_PRIORITY_DEFS : TODO_WHEN_DEFS;
+      const activeKey = todoActiveBucket(view.group);
+      let def = defs.find((item) => item.key === activeKey) || defs[0];
+      let list = open.filter((task) => todoBucketKey(task, view.group) === def.key);
+      // When hides empty tabs, so if the active bucket just emptied (last task
+      // completed or moved), fall through to the first bucket that still has tasks.
+      if (!priorityMode && !list.length) {
+        const fallback = defs.find((item) => open.some((task) => todoWhenKey(task) === item.key));
+        if (fallback) {
+          def = fallback;
+          setTodoActiveBucket(view.group, fallback.key);
+          saveTodoView();
+          list = open.filter((task) => todoWhenKey(task) === def.key);
+        }
+      }
+      if (!list.length) {
+        html = emptyBucketHTML(view.group, def);
+      } else {
+        list.sort(priorityMode ? compareTodoWithinPriority : compareTodoWithinWhen);
+        html = list.map(openCardHTML).join('');
+      }
+    }
+
+    els.tasksScroll.innerHTML = html;
+    els.tasksScroll.dataset.todoView = view.group;
+    renderTodoBuckets(open);
+    syncTodoToolsUI();
     syncTasksToggleUI();
   }
 
@@ -1746,6 +2113,35 @@
 
   function toggleTheme() {
     applyTheme(ui.theme === 'light' ? 'dark' : 'light', true);
+  }
+
+  // The timeboard can be hidden on desktop with the top-bar Board pill; the
+  // to-do panel then takes the workspace. Small screens never hide it because
+  // their to-do list is already a drawer over the board.
+  function readBoardHidden() {
+    try { return localStorage.getItem(BOARD_KEY) === 'hidden'; }
+    catch (err) { return false; }
+  }
+
+  function applyBoardVisibility(persist = false) {
+    const hidden = Boolean(ui.boardHidden) && !isMobileLayout();
+    if (els.app) els.app.classList.toggle('board-hidden', hidden);
+    if (els.boardPanel) els.boardPanel.hidden = hidden;
+    if (els.boardToggle) {
+      const label = hidden ? 'Show timeboard' : 'Hide timeboard';
+      els.boardToggle.setAttribute('aria-pressed', String(!hidden));
+      els.boardToggle.setAttribute('aria-label', label);
+      els.boardToggle.setAttribute('title', label);
+    }
+    if (persist) {
+      try { localStorage.setItem(BOARD_KEY, ui.boardHidden ? 'hidden' : 'shown'); }
+      catch (err) { /* visibility still applies for this tab */ }
+    }
+  }
+
+  function toggleBoard() {
+    ui.boardHidden = !ui.boardHidden;
+    applyBoardVisibility(true);
   }
 
   function renderAll() {
@@ -1798,8 +2194,25 @@
     }
   }
 
+  // A task the user just added, edited or moved should never land on a hidden
+  // tab: switch When / Priority to the tab the task belongs to so it is visible.
+  function ensureTaskInTodoView(task) {
+    if (!task || task.done) return false;
+    const mode = ui.todoView.group;
+    if (mode !== 'when' && mode !== 'priority') return false;
+    const key = todoBucketKey(task, mode);
+    if (todoActiveBucket(mode) === key) return false;
+    setTodoActiveBucket(mode, key);
+    saveTodoView();
+    renderTasks();
+    return true;
+  }
+
   function revealTaskCard(id) {
     if (!id) return;
+    const task = getTask(id);
+    if (!task || task.done) return;
+    ensureTaskInTodoView(task);
     const card = els.tasksScroll.querySelector(`.task-card[data-id="${cssEscape(id)}"]`);
     if (!card) return;
     card.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
@@ -2003,6 +2416,7 @@
 
     saveState();
     renderAll();
+    ensureTaskInTodoView(task);
     showToast(`Blocked in ${LANES[laneKey].label} · ${fmtTimeRange(st, dur)}`, {
       action: 'Undo',
       onAction: () => restoreTasks(snapshot, 'Move undone')
@@ -2020,6 +2434,7 @@
     task.dueDate = null;
     saveState();
     renderAll();
+    revealTaskCard(task.id);
     showToast('Moved to Inbox', {
       action: 'Undo',
       onAction: () => restoreTasks(snapshot, 'Move undone')
@@ -2127,6 +2542,7 @@
 
     if (event.target.closest('#calClear')) {
       c.dueDate = null;
+      if (c.nlTouched) c.nlTouched.add('dueDate');
       renderCalendar();
       focusCalendarDay(todayKey());
       return;
@@ -2136,9 +2552,219 @@
     if (dayBtn) {
       const key = dayBtn.dataset.calDay;
       c.dueDate = c.dueDate === key ? null : key;
+      if (c.nlTouched) c.nlTouched.add('dueDate');
       renderCalendar();
       focusCalendarDay(key);
     }
+  }
+
+  function syncPriorityUI() {
+    if (!els.prioRow) return;
+    const current = modalCtx ? normalizePriority(modalCtx.priority) : null;
+    els.prioRow.querySelectorAll('[data-prio]').forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(Number(btn.dataset.prio) === current));
+    });
+  }
+
+  function snapshotModalFields(c) {
+    return {
+      dest: c.dest,
+      duration: c.duration,
+      start: c.start,
+      dueDate: c.dueDate,
+      exactDate: c.exactDate || null,
+      priority: normalizePriority(c.priority)
+    };
+  }
+
+  function laneForDateKey(key) {
+    const today = todayKey();
+    if (!key || key <= today) return 'today';
+    if (key === addDaysKey(today, 1)) return 'tomorrow';
+    return 'after';
+  }
+
+  function parseNaturalRaw(raw, ignore) {
+    const api = window.TDTBNatural;
+    if (!api || typeof api.parseTaskInput !== 'function') {
+      return {
+        raw: String(raw == null ? '' : raw),
+        title: String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim(),
+        date: null, hasDate: false, start: null, hasTime: false,
+        duration: null, hasDuration: false, priority: null, hasPriority: false, tokens: []
+      };
+    }
+    return api.parseTaskInput(raw, new Date(), ignore ? { ignore } : undefined);
+  }
+
+  function naturalTitleParse(c, raw) {
+    return parseNaturalRaw(raw, c && c.nlIgnore ? c.nlIgnore : null);
+  }
+
+  function naturalSignature(parsed) {
+    if (!parsed || !parsed.tokens || !parsed.tokens.length) return '';
+    return parsed.tokens
+      .map((t) => `${t.type}:${t.key || t.text}:${t.start}-${t.end}:${t.value == null ? '' : t.value}`)
+      .join('|');
+  }
+
+  function naturalIgnoreMap(tokens) {
+    const map = {};
+    (tokens || []).forEach((t) => {
+      const key = t.key || `${t.type}:${String(t.text || '').toLowerCase().replace(/\s+/g, ' ').trim()}`;
+      map[key] = (map[key] || 0) + 1;
+    });
+    return map;
+  }
+
+  function clearTouchedForTokenType(c, type) {
+    if (!c.nlTouched) return;
+    if (type === 'priority') c.nlTouched.delete('priority');
+    else if (type === 'date') { c.nlTouched.delete('dest'); c.nlTouched.delete('dueDate'); }
+    else if (type === 'time') c.nlTouched.delete('start');
+    else if (type === 'duration') c.nlTouched.delete('duration');
+    else if (type === 'relative') { c.nlTouched.delete('dest'); c.nlTouched.delete('dueDate'); c.nlTouched.delete('start'); }
+  }
+
+  function applyParsedAttributes(next, parsed, touched) {
+    const today = todayKey();
+    const dur = next.duration || DEFAULT_DUR;
+
+    if (parsed.hasPriority && !touched.has('priority')) next.priority = normalizePriority(parsed.priority);
+    if (parsed.hasDuration && !touched.has('duration')) next.duration = sanitizeDuration(parsed.duration);
+
+    const hasWhen = parsed.hasDate || parsed.hasTime;
+    if (!hasWhen) return;
+
+    if (touched.has('dest')) {
+      if (parsed.hasTime && !touched.has('start') && next.dest !== 'inbox') {
+        next.start = clamp(snap(parsed.start), START_MIN, maxStartFor(next.duration || DEFAULT_DUR));
+      }
+      return;
+    }
+
+    const dateKey = parsed.hasDate && parsed.date ? parsed.date : today;
+
+    if (parsed.hasTime) {
+      if (dateKey < today) {
+        next.dest = 'inbox';
+        next.dueDate = dateKey;
+        next.exactDate = null;
+        return;
+      }
+      const lane = laneForDateKey(dateKey);
+      next.dest = lane;
+      next.exactDate = dateKey;
+      next.dueDate = null;
+      if (!touched.has('start')) {
+        next.start = clamp(snap(parsed.start), START_MIN, maxStartFor(dur));
+      }
+      return;
+    }
+
+    // Date without a clock time.
+    if (dateKey < today) {
+      next.dest = 'inbox';
+      next.dueDate = dateKey;
+      next.exactDate = null;
+      return;
+    }
+    const lane = laneForDateKey(dateKey);
+    if (dateKey <= addDaysKey(today, 2)) {
+      const oldDest = next.dest;
+      next.dest = lane;
+      next.exactDate = dateKey;
+      next.dueDate = null;
+      if (oldDest !== lane && !touched.has('start')) next.start = defaultStartFor(lane, dur);
+    } else if (parsed.hasDuration) {
+      const oldDest = next.dest;
+      next.dest = 'after';
+      next.exactDate = dateKey;
+      next.dueDate = null;
+      if (oldDest !== 'after' && !touched.has('start')) next.start = defaultStartFor('after', dur);
+    } else {
+      next.dest = 'inbox';
+      next.dueDate = dateKey;
+      next.exactDate = null;
+    }
+  }
+
+  function applyParsedToModal(c, parsed) {
+    if (!c || !parsed) return;
+    const prevTypes = c.nlTokenTypes || new Set();
+    const curTypes = new Set(parsed.tokens.map((t) => t.type));
+    curTypes.forEach((type) => { if (!prevTypes.has(type)) clearTouchedForTokenType(c, type); });
+    c.nlTokenTypes = curTypes;
+    c.nlSig = naturalSignature(parsed);
+
+    const base = c.nlBase || snapshotModalFields(c);
+    const touched = c.nlTouched || new Set();
+    const next = {
+      dest: touched.has('dest') ? c.dest : base.dest,
+      duration: touched.has('duration') ? c.duration : base.duration,
+      start: touched.has('start') ? c.start : base.start,
+      dueDate: touched.has('dueDate') ? c.dueDate : base.dueDate,
+      exactDate: touched.has('dest') ? (c.exactDate || null) : (base.exactDate || null),
+      priority: touched.has('priority') ? normalizePriority(c.priority) : normalizePriority(base.priority)
+    };
+
+    applyParsedAttributes(next, parsed, touched);
+
+    c.dest = next.dest;
+    c.duration = sanitizeDuration(next.duration || DEFAULT_DUR);
+    c.start = next.start;
+    c.dueDate = next.dueDate;
+    c.exactDate = next.exactDate;
+    c.priority = normalizePriority(next.priority);
+
+    if (c.dest === 'inbox' && c.dueDate) {
+      const d = dateFromKey(c.dueDate);
+      c.calMonth = { y: d.getFullYear(), m: d.getMonth() };
+    }
+    syncModalFields();
+  }
+
+  function fmtNaturalDate(key) {
+    const today = todayKey();
+    if (key === today) return 'Today';
+    if (key === addDaysKey(today, 1)) return 'Tomorrow';
+    if (key === addDaysKey(today, -1)) return 'Yesterday';
+    if (key === addDaysKey(today, 2)) return 'Day after tomorrow';
+    const d = dateFromKey(key);
+    const sameYear = d.getFullYear() === new Date().getFullYear();
+    return `${DAYS_SHORT[d.getDay()]}, ${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}${sameYear ? '' : ' ' + d.getFullYear()}`;
+  }
+
+  function renderNaturalPreview(parsed, raw) {
+    if (!els.nlPreview || !els.nlHint) return;
+    const hasTokens = parsed && parsed.tokens && parsed.tokens.length > 0;
+    if (!hasTokens) {
+      els.nlPreview.hidden = true;
+      els.nlPreview.innerHTML = '';
+      els.nlHint.hidden = false;
+      return;
+    }
+    const chips = [];
+    if (parsed.hasPriority) {
+      const info = priorityInfo(parsed.priority);
+      if (info) chips.push(`<span class="nl-chip" style="color:${info.color};background:${info.background};border-color:${info.color}">${info.short} ${esc(info.label)}</span>`);
+    }
+    if (parsed.hasDate && parsed.date) chips.push(`<span class="nl-chip is-date">${esc(fmtNaturalDate(parsed.date))}</span>`);
+    if (parsed.hasTime && parsed.start != null) chips.push(`<span class="nl-chip is-time">${esc(fmtTime(clamp(snap(parsed.start), START_MIN, END_MIN)))}</span>`);
+    if (parsed.hasDuration && parsed.duration) chips.push(`<span class="nl-chip is-time">${esc(fmtDur(sanitizeDuration(parsed.duration)))}</span>`);
+    const shownTitle = parsed.title || String(raw || '').replace(/\s+/g, ' ').trim();
+    els.nlPreview.innerHTML = chips.join('') + `<span class="nl-result">Title: <b>${esc(truncate(shownTitle, 48))}</b></span>`;
+    els.nlPreview.hidden = false;
+    els.nlHint.hidden = true;
+  }
+
+  function updateNaturalPreview() {
+    const c = modalCtx;
+    if (!c) return;
+    const raw = els.taskTitle.value;
+    const parsed = naturalTitleParse(c, raw);
+    if (naturalSignature(parsed) !== c.nlSig) applyParsedToModal(c, parsed);
+    renderNaturalPreview(parsed, raw);
   }
 
   function syncModalFields() {
@@ -2148,6 +2774,7 @@
     els.destGrid.querySelectorAll('[data-dest]').forEach((btn) => {
       btn.setAttribute('aria-pressed', String(btn.dataset.dest === c.dest));
     });
+    syncPriorityUI();
 
     const timed = c.dest !== 'inbox';
     els.timedFields.hidden = !timed;
@@ -2192,6 +2819,8 @@
         duration,
         start,
         dueDate,
+        exactDate: timed && task.date ? task.date : null,
+        priority: normalizePriority(task.priority),
         calMonth: { y: dueMonth.getFullYear(), m: dueMonth.getMonth() }
       };
     } else {
@@ -2207,14 +2836,22 @@
         duration,
         start: timed ? (providedStart != null ? providedStart : defaultStartFor(dest, duration)) : defaultStartFor('today', duration),
         dueDate: null,
+        exactDate: null,
+        priority: normalizePriority(options.priority),
         calMonth: { y: now.getFullYear(), m: now.getMonth() }
       };
     }
 
+    const task = mode === 'edit' ? getTask(ctx.taskId) : null;
+    ctx.nlBase = snapshotModalFields(ctx);
+    ctx.nlTouched = new Set();
+    ctx.nlTokenTypes = new Set();
+    ctx.nlSig = '';
+    ctx.nlIgnore = task ? naturalIgnoreMap(parseNaturalRaw(task.title, null).tokens) : null;
+
     modalCtx = ctx;
     setMenuOpen(false);
 
-    const task = mode === 'edit' ? getTask(ctx.taskId) : null;
     els.modalTitle.textContent = mode === 'edit' ? 'Edit task' : 'What’s on your mind?';
     els.modalSubmit.textContent = mode === 'edit' ? 'Save' : 'Add task';
     els.deleteTaskBtn.hidden = mode !== 'edit';
@@ -2227,6 +2864,7 @@
     els.taskDialog.dataset.mode = mode;
 
     syncModalFields();
+    renderNaturalPreview(naturalTitleParse(ctx, els.taskTitle.value), els.taskTitle.value);
 
     if (!els.taskDialog.open) els.taskDialog.showModal();
     els.taskTitle.focus();
@@ -2251,6 +2889,7 @@
 
   function applyFormToTask(task, ctx) {
     const lane = ctx.dest;
+    task.priority = normalizePriority(ctx.priority);
     if (lane === 'inbox') {
       task.date = null;
       task.place = 'inbox';
@@ -2265,7 +2904,7 @@
     const dur = sanitizeDuration(ctx.duration || DEFAULT_DUR);
     let start = ctx.start == null ? defaultStartFor(lane, dur) : ctx.start;
     start = clamp(snap(start), START_MIN, maxStartFor(dur));
-    task.date = laneDateKey(lane);
+    task.date = ctx.exactDate || laneDateKey(lane);
     task.place = 'inbox';
     task.start = start;
     task.duration = dur;
@@ -2277,6 +2916,8 @@
     if (!c || c.dest === dest) return;
     const prev = c.dest;
     c.dest = dest;
+    c.exactDate = null;
+    if (c.nlTouched) c.nlTouched.add('dest');
 
     if (dest !== 'inbox') {
       if (prev === 'inbox') c.start = defaultStartFor(dest, c.duration || DEFAULT_DUR);
@@ -2289,7 +2930,10 @@
     const c = modalCtx;
     if (!c) return;
 
-    const title = els.taskTitle.value.replace(/\s+/g, ' ').trim();
+    const rawTitle = els.taskTitle.value;
+    const parsed = naturalTitleParse(c, rawTitle);
+    if (naturalSignature(parsed) !== c.nlSig) applyParsedToModal(c, parsed);
+    const title = String(parsed.title || rawTitle).replace(/\s+/g, ' ').trim();
     if (!title) {
       showTitleError();
       return;
@@ -2316,6 +2960,7 @@
       saveState();
       closeTaskModal();
       renderAll();
+      ensureTaskInTodoView(task);
       if (laneOf(task) === 'inbox') revealTaskCard(task.id);
       else revealTimedTask(task);
       showToast(`Updated “${truncate(title, 36)}”`, {
@@ -2337,6 +2982,7 @@
       start: null,
       duration: null,
       dueDate: null,
+      priority: normalizePriority(c.priority),
       color: 'green',
       order: nextOrder()
     };
@@ -2345,13 +2991,15 @@
     saveState();
     closeTaskModal();
     renderAll();
+    ensureTaskInTodoView(task);
 
     if (timed) revealTimedTask(task);
     else revealTaskCard(task.id);
 
     const where = LANES[c.dest].label;
+    const prio = priorityInfo(task.priority);
     const suffix = timed ? ` · ${fmtTimeRange(task.start, task.duration)}` : (task.dueDate ? ` · ${fmtDueDate(task.dueDate)}` : '');
-    showToast(`Added to ${where}${suffix}`, {
+    showToast(`Added to ${where}${suffix}${prio ? ` · ${prio.short} ${prio.label}` : ''}`, {
       action: 'Undo',
       onAction: () => {
         state.tasks = snapshot.map((t) => ({ ...t }));
@@ -8707,10 +9355,12 @@
   function searchRowHTML(task) {
     const timed = Boolean(task.date) && task.start != null;
     const when = timed ? fmtTime(task.start) : 'Inbox';
-    const label = `${when}: ${task.title}${task.done ? ' \u2014 done' : ''}`;
+    const prio = priorityInfo(task.priority);
+    const label = `${when}: ${task.title}${prio ? ` (${prio.short} ${prio.label})` : ''}${task.done ? ' \u2014 done' : ''}`;
     return `<button class="search-row${task.done ? ' is-done' : ''}" type="button" data-task-id="${esc(task.id)}" aria-label="${esc(label)}">
       <span class="search-row-time">${esc(when)}</span>
       <span class="search-row-title">${esc(task.title)}</span>
+      ${priorityBadgeHTML(task.priority, 'search-prio', true)}
       ${task.done ? icon('check') : ''}
     </button>`;
   }
@@ -8916,6 +9566,7 @@
       catComeBack();
     });
     els.nowBtn.addEventListener('click', jumpToNow);
+    if (els.boardToggle) els.boardToggle.addEventListener('click', toggleBoard);
     els.formatToggle.addEventListener('click', toggleTimeFormat);
     if (els.themeToggle) els.themeToggle.addEventListener('click', toggleTheme);
 
@@ -8963,6 +9614,18 @@
 
     // To-do list
     els.tasksScroll.addEventListener('click', onTasksClick);
+    if (els.tasksGroupSwitch) {
+      els.tasksGroupSwitch.addEventListener('click', (event) => {
+        const btn = event.target.closest('[data-todo-group]');
+        if (btn) setTodoGroup(btn.dataset.todoGroup);
+      });
+    }
+    if (els.tasksBuckets) {
+      els.tasksBuckets.addEventListener('click', (event) => {
+        const btn = event.target.closest('[data-todo-bucket]');
+        if (btn) setTodoBucket(btn.dataset.todoBucket);
+      });
+    }
     if (els.tasksToggle) els.tasksToggle.addEventListener('click', () => setTasksOpen(!ui.tasksOpen));
     if (els.tasksClose) els.tasksClose.addEventListener('click', () => setTasksOpen(false));
     if (els.tasksBackdrop) els.tasksBackdrop.addEventListener('click', () => setTasksOpen(false));
@@ -8976,6 +9639,7 @@
       mobileQuery.addEventListener('change', () => {
         if (!isMobileLayout()) setTasksOpen(false, { restoreFocus: false });
         else syncTasksToggleUI();
+        applyBoardVisibility();
       });
     }
 
@@ -9013,15 +9677,27 @@
         els.taskTitle.classList.remove('has-error');
         els.taskTitle.removeAttribute('aria-invalid');
       }
+      updateNaturalPreview();
     });
     els.destGrid.addEventListener('click', (event) => {
       const btn = event.target.closest('[data-dest]');
       if (btn) onDestClick(btn.dataset.dest);
     });
+    if (els.prioRow) {
+      els.prioRow.addEventListener('click', (event) => {
+        const btn = event.target.closest('[data-prio]');
+        if (!btn || !modalCtx) return;
+        const value = normalizePriority(btn.dataset.prio);
+        modalCtx.priority = modalCtx.priority === value ? null : value;
+        if (modalCtx.nlTouched) modalCtx.nlTouched.add('priority');
+        syncPriorityUI();
+      });
+    }
     els.taskDuration.addEventListener('change', () => {
       if (!modalCtx) return;
       const dur = sanitizeDuration(Number(els.taskDuration.value) || DEFAULT_DUR);
       modalCtx.duration = dur;
+      if (modalCtx.nlTouched) modalCtx.nlTouched.add('duration');
       if (modalCtx.start != null) modalCtx.start = clampSnapStart(modalCtx.start, dur);
       syncModalFields();
     });
@@ -9033,6 +9709,7 @@
       const parsed = parseTimeTyped(els.taskStart.value);
       if (parsed != null) {
         modalCtx.start = clampSnapStart(parsed, modalCtx.duration);
+        if (modalCtx.nlTouched) modalCtx.nlTouched.add('start');
         setStartError(false);
       }
     });
@@ -9044,6 +9721,7 @@
         return;
       }
       modalCtx.start = clampSnapStart(parsed, modalCtx.duration);
+      if (modalCtx.nlTouched) modalCtx.nlTouched.add('start');
       setStartError(false);
       els.taskStart.value = formatTimeInput(modalCtx.start);
     });
@@ -9056,6 +9734,7 @@
       const base = parsed != null ? clamp(snap(parsed), START_MIN, maxStart) : modalCtx.start;
       const next = clamp(base + (event.key === 'ArrowUp' ? SNAP : -SNAP), START_MIN, maxStart);
       modalCtx.start = clamp(snap(next), START_MIN, maxStart);
+      if (modalCtx.nlTouched) modalCtx.nlTouched.add('start');
       els.taskStart.value = formatTimeInput(modalCtx.start);
       setStartError(false);
     });
@@ -9241,6 +9920,8 @@
     // Blocks left unfinished when their day ended have already been swept into Inbox.
     const swept = sweepPastTasks();
     if (swept) state.updatedAt = Math.max(Date.now(), (state.updatedAt || 0) + 1);
+    if (ensureTodoBucketForMode(ui.todoView.group)) saveTodoView();
+    applyBoardVisibility();
     bindEvents();
     renderAll();
     initCat();

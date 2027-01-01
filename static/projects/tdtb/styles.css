@@ -253,6 +253,12 @@ b, strong { font-weight: 700; }
 }
 .theme-toggle { width: 34px; padding: 0; }
 .theme-toggle .icon { width: 16px; height: 16px; color: var(--ink-2); }
+.board-toggle[aria-pressed="false"] {
+  background: transparent;
+  color: var(--ink-3);
+}
+.board-toggle[aria-pressed="false"] .icon { color: var(--ink-4); }
+.board-toggle[aria-pressed="false"]:hover { color: var(--ink); background: var(--surface-2); }
 .topbar-icon { width: 34px; height: 34px; }
 .topbar-icon .icon { width: 15px; height: 15px; }
 .theme-toggle .theme-icon-moon { display: none; }
@@ -530,10 +536,23 @@ b, strong { font-weight: 700; }
   background: var(--surface);
 }
 
+/* Hidden timeboard: the to-do panel takes the whole workspace as a comfortable
+   centred column on its own paper tint. Toggled from the top-bar Board pill. */
+.app.board-hidden .workspace {
+  grid-template-columns: minmax(0, 760px);
+  justify-content: center;
+}
+.app.board-hidden #nowBtn { display: none; }
+
 /* ==========================================================================
    4. LEFT — To-do panel
    ========================================================================== */
-.tasks-panel { display: flex; flex-direction: column; }
+.tasks-panel {
+  display: flex;
+  flex-direction: column;
+  border-color: var(--todo-border);
+  background: var(--todo-bg);
+}
 
 /* Editorial header: serif title with a 3px lane rail over a 2px lane rule,
    aligned with the Daily / Tomorrow / Day after column heads beside it. */
@@ -590,6 +609,84 @@ b, strong { font-weight: 700; }
   color: var(--ink);
   box-shadow: var(--shadow-sm);
 }
+
+/* Organise bar under the panel heading: one three-way view switch
+   (List / When / Priority) and, inside When or Priority, a quiet row of
+   underline tabs for the buckets. The choice is device-local
+   (tdtb.todo.view.v3), never part of synced state. */
+.tasks-tools {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  padding: 8px 10px 7px;
+  border-bottom: 1px solid var(--border);
+  background: var(--todo-bg);
+}
+.tasks-group-switch {
+  display: flex;
+  width: 100%;
+  padding: 2px;
+}
+.tasks-group-switch button {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 27px;
+  padding: 0 6px;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.tasks-buckets {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 4px;
+  margin-top: 6px;
+}
+.tasks-buckets[hidden] { display: none; }
+.bucket-tab {
+  position: relative;
+  height: 27px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  transition: color .16s ease;
+}
+.bucket-tab > span:last-child { min-width: 0; }
+.bucket-tab:hover { color: var(--ink); }
+.bucket-tab[aria-pressed="true"] { color: var(--ink); }
+.bucket-tab::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 1px;
+  height: 2px;
+  border-radius: 2px;
+  background: transparent;
+  transition: background .16s ease;
+}
+.bucket-tab[aria-pressed="true"]::after { background: var(--accent); }
+.bucket-tab:focus-visible { outline-offset: 1px; border-radius: 4px; }
+.bucket-dot {
+  width: 5px;
+  height: 5px;
+  flex: none;
+  border-radius: 50%;
+}
+
+/* In Priority view the active tab already names the priority, so the matching
+   badge on each card is dropped there to keep the list uncluttered. */
+.tasks-scroll[data-todo-view="priority"] .meta-prio { display: none; }
 
 .tasks-scroll {
   flex: 1;
@@ -732,6 +829,37 @@ button.task-title:hover {
   font-variant-numeric: tabular-nums;
 }
 .meta-time.is-overdue { color: var(--notice); font-weight: 600; }
+
+/* Priority pill — P1 Critical, P2 High, P3 Normal, P4 Low (colours set inline from PRIORITIES). */
+.meta-prio, .search-prio, .event-prio {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-sans);
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+  letter-spacing: .01em;
+}
+.meta-prio {
+  padding: 1px 7px;
+  font-size: 9.5px;
+  text-transform: uppercase;
+}
+.search-prio {
+  padding: 1px 7px;
+  font-size: 9.5px;
+  text-transform: uppercase;
+}
+.event-prio {
+  padding: 0 5px;
+  font-size: 8.5px;
+  line-height: 1.45;
+  vertical-align: 1px;
+}
+.event.is-tiny .event-prio { padding: 0 4px; font-size: 8px; }
 
 .task-actions {
   margin: -4px -4px 0 0;
@@ -1424,6 +1552,107 @@ body.is-drafting, body.is-drafting * {
   font-weight: 700;
   color: var(--notice);
 }
+
+/* Natural-language hint / live preview under the title field */
+.nl-hint {
+  margin: 8px 2px 0;
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--ink-3);
+}
+.nl-hint b {
+  color: var(--ink-2);
+  font-weight: 700;
+}
+.nl-preview {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  color: var(--ink-2);
+}
+.nl-preview[hidden], .nl-hint[hidden] { display: none; }
+.nl-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+.nl-chip.is-time {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  letter-spacing: .02em;
+  font-variant-numeric: tabular-nums;
+}
+.nl-result {
+  margin-left: 2px;
+  color: var(--ink-3);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+.nl-result b { color: var(--ink); font-weight: 700; }
+
+/* Priority picker in the task dialog */
+.prio-row { margin-top: 12px; }
+.prio-row .field-label { margin-bottom: 7px; }
+.prio-options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+.prio-btn {
+  --prio-color: var(--ink-2);
+  --prio-bg: var(--surface-2);
+  height: 34px;
+  padding: 0 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink-3);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background .16s ease, border-color .16s ease, color .16s ease;
+}
+.prio-btn[data-prio="1"] { --prio-color: #DC2626; --prio-bg: #FEE2E2; }
+.prio-btn[data-prio="2"] { --prio-color: #EA580C; --prio-bg: #FFEDD5; }
+.prio-btn[data-prio="3"] { --prio-color: #2563EB; --prio-bg: #DBEAFE; }
+.prio-btn[data-prio="4"] { --prio-color: #6B7280; --prio-bg: #E5E7EB; }
+.prio-code {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: .03em;
+}
+.prio-btn:hover {
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+  color: var(--ink);
+}
+.prio-btn[aria-pressed="true"] {
+  background: var(--prio-bg);
+  border-color: var(--prio-color);
+  color: var(--prio-color);
+}
+.prio-btn[aria-pressed="true"]:hover { color: var(--prio-color); }
 
 .dest-grid {
   margin-top: 14px;
@@ -2953,6 +3182,7 @@ button.grove-chip:disabled { cursor: default; opacity: .45; }
   .topbar-right { gap: 6px; }
   .tasks-head { margin: 0 8px; padding: 0 6px; }
   .tasks-head h1 { font-size: 24px; }
+  .tasks-tools { padding-left: 8px; padding-right: 8px; }
   .tasks-scroll { padding: 8px 8px 12px; }
   .lane-head { margin: 0 6px; padding: 0 6px; }
   .lane-title-row { gap: 7px; }
@@ -3039,6 +3269,7 @@ button.grove-chip:disabled { cursor: default; opacity: .45; }
   .app.tasks-open .tasks-backdrop { opacity: 1; pointer-events: auto; }
 
   /* Board: one day at a time, chosen from the segmented switcher */
+  .board-toggle { display: none; }
   .board-title { display: block; }
   .mobile-bar { display: flex; }
   .board-panel { height: min(86dvh, 820px); min-height: 540px; }
@@ -3082,6 +3313,7 @@ button.grove-chip:disabled { cursor: default; opacity: .45; }
 }
 @media (max-width: 640px) {
   .dest-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .prio-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .timed-fields { grid-template-columns: 1fr 1fr; gap: 12px; }
   .time-error { white-space: normal; }
   .modal-card { padding: 24px 18px 20px; }

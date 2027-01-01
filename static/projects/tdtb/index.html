@@ -22,6 +22,7 @@
   <link rel="preload" href="assets/fonts/instrument-serif-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="styles.css">
+  <script src="natural.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -81,6 +82,9 @@
         <button class="ctl-btn" id="nowBtn" type="button" aria-label="Jump to the current time">
           <svg class="icon" aria-hidden="true"><use href="#i-now"></use></svg><span>Now</span>
         </button>
+        <button class="ctl-btn board-toggle" id="boardToggle" type="button" aria-pressed="true" aria-controls="boardPanel" aria-label="Hide timeboard" title="Hide timeboard">
+          <svg class="icon" aria-hidden="true"><use href="#i-calendar"></use></svg><span>Board</span>
+        </button>
         <button class="ctl-btn ctl-format" id="formatToggle" type="button" aria-label="Switch to 12-hour time">24H</button>
         <button class="ctl-btn theme-toggle" id="themeToggle" type="button" aria-label="Switch to light theme" title="Switch to light theme">
           <svg class="icon theme-icon-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
@@ -124,6 +128,9 @@
             <button class="menu-item" type="button" role="menuitem" data-menu="import">
               <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg><span>Import backup</span>
             </button>
+            <button class="menu-item" type="button" role="menuitem" data-menu="reset">
+              <svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg><span>Restore starter plan</span>
+            </button>
             <div class="menu-sep" role="separator"></div>
             <button class="menu-item" type="button" role="menuitem" data-menu="install" id="installItem" hidden>
               <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg><span>Install as app</span>
@@ -142,6 +149,15 @@
         </button>
         <div class="tasks-head">
           <h1><span class="lane-mark" aria-hidden="true"></span>Things to do</h1>
+        </div>
+
+        <div class="tasks-tools" aria-label="Organise to-do list">
+          <div class="segmented tasks-group-switch" id="tasksGroupSwitch" role="group" aria-label="Task view">
+            <button type="button" data-todo-group="list" aria-pressed="true" title="One flat list, sorted by priority">List</button>
+            <button type="button" data-todo-group="when" aria-pressed="false" title="Tabs by when it is due or scheduled">When</button>
+            <button type="button" data-todo-group="priority" aria-pressed="false" title="Tabs by priority">Priority</button>
+          </div>
+          <div class="tasks-buckets" id="tasksBuckets" role="group" aria-label="Tabs" hidden></div>
         </div>
 
         <div class="tasks-scroll" id="tasksScroll"></div>
@@ -247,8 +263,10 @@
       </header>
 
       <form id="taskForm" novalidate autocomplete="off">
-        <input class="title-input" id="taskTitle" name="title" type="text" maxlength="140" placeholder="What needs doing?" spellcheck="true" autofocus aria-label="Task name" aria-describedby="titleError">
+        <input class="title-input" id="taskTitle" name="title" type="text" maxlength="140" placeholder="What needs doing? Try: Pay rent tom 5pm p1" spellcheck="true" autofocus aria-label="Task name" aria-describedby="titleError nlHint">
         <p class="form-error" id="titleError" role="alert" hidden>Give this task a name first.</p>
+        <p class="nl-hint" id="nlHint">Natural language: <b>tom 5pm</b>, <b>yes</b> (yesterday), <b>40 min from now</b>, <b>for 45m</b>, <b>p1</b>–<b>p4</b>.</p>
+        <div class="nl-preview" id="nlPreview" aria-live="polite" hidden></div>
 
         <div class="dest-grid" id="destGrid" role="group" aria-label="Where should it go?">
           <button type="button" class="dest-tile" data-dest="inbox" aria-pressed="false" aria-label="Inbox — optional date, no time" style="--tile:var(--lane-inbox)">
@@ -267,6 +285,16 @@
             <svg class="icon" aria-hidden="true"><use href="#i-calendar"></use></svg>
             <span class="dest-name">Day after tomorrow</span>
           </button>
+        </div>
+
+        <div class="prio-row" id="prioRow" role="group" aria-label="Priority — click the selected one again to clear">
+          <span class="field-label">Priority</span>
+          <div class="prio-options">
+            <button type="button" class="prio-btn" data-prio="1" aria-pressed="false" title="P1 · Critical"><span class="prio-code">P1</span><span class="prio-name">Critical</span></button>
+            <button type="button" class="prio-btn" data-prio="2" aria-pressed="false" title="P2 · High"><span class="prio-code">P2</span><span class="prio-name">High</span></button>
+            <button type="button" class="prio-btn" data-prio="3" aria-pressed="false" title="P3 · Normal"><span class="prio-code">P3</span><span class="prio-name">Normal</span></button>
+            <button type="button" class="prio-btn" data-prio="4" aria-pressed="false" title="P4 · Low"><span class="prio-code">P4</span><span class="prio-name">Low</span></button>
+          </div>
         </div>
 
         <div class="timed-fields" id="timedFields">
@@ -502,11 +530,11 @@
       <div class="help-list">
         <section class="help-item">
           <h3>Timeboard</h3>
-          <p>Three days side by side: <b>Daily</b>, <b>Tomorrow</b> and <b>Day after</b>. Click an empty spot to add a block, drag a block to move it, or pull its bottom edge to change its length. Click a block to edit or complete it.</p>
+          <p>Three days side by side: <b>Daily</b>, <b>Tomorrow</b> and <b>Day after</b>. Click an empty spot to add a block, drag a block to move it, or pull its bottom edge to change its length. Click a block to edit or complete it. Use the <b>Board</b> button in the top bar to hide or show the timeboard; hiding it widens the to-do list.</p>
         </section>
         <section class="help-item">
           <h3>Things to do</h3>
-          <p>The left list holds everything still open. Tick the circle to finish a task, or click its title to edit it. Drag a task onto a day to schedule it, and drag a timed task back onto the list to return it to <b>Inbox</b>.</p>
+          <p>The left list holds everything still open. Tick the circle to finish a task, or click its title to edit it. Drag a task onto a day to schedule it, and drag a timed task back onto the list to return it to <b>Inbox</b>. Organise the list with the switch under the heading: it opens as one flat <b>List</b> (the first tab); <b>When</b> adds short tabs — Today, Tom, After, Week (the next seven days), plus Late, Later and No date when tasks fall there; empty ones are left out. <b>Priority</b> adds tabs for P1, P2, P3, P4 and No priority. Each tab shows only its own tasks. TDTB remembers the view and active tabs on this device. When adding a task, type natural words in the title — <b>tom 5pm</b>, <b>yes</b>, <b>40 min from now</b>, <b>for 45m</b>, <b>p1</b>–<b>p4</b>, <b>critical</b>, <b>high importance</b>, <b>normal</b>, <b>low priority</b> — and TDTB fills the date, time, duration and priority for you.</p>
         </section>
         <section class="help-item" id="help-garden">
           <h3>Garden</h3>

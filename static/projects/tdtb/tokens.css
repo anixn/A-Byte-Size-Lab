@@ -129,6 +129,8 @@
   --lanes-head-h: 64px;
 
   /* ---- Surfaces & helper colours ---- */
+  --todo-bg: #e6f0da;        /* to-do panel: botanical sage paper, distinct from the white timeboard */
+  --todo-border: #3f8a3b;    /* to-do panel: vibrant botanical green edge */
   --off-hours-bg: #fafafa;
   --work-band-bg: rgba(0, 0, 0, .015);
   --backdrop: rgba(0, 0, 0, .40);
@@ -237,6 +239,8 @@
   --shadow-drag: 0 8px 24px rgba(0, 0, 0, .55);
 
   /* ---- Surfaces & helper colours ---- */
+  --todo-bg: #2e2e33;        /* to-do panel: original graphite surface; marked apart by its vibrant border */
+  --todo-border: #6da944;    /* to-do panel: vibrant leaf green edge */
   --off-hours-bg: #27282c;
   --work-band-bg: rgba(255, 255, 255, .03);
   --backdrop: rgba(0, 0, 0, .58);
