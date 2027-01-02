@@ -270,6 +270,85 @@
             </div>
           </div>
         </div>
+
+        <div class="pane-divider" aria-hidden="true"></div>
+
+        <!-- Hemingway-style insights (added by hemingway.js) -->
+        <div class="pane-section hw-section" id="hwSection" aria-label="Editor insights">
+          <div class="readability-head hw-head">
+            <span class="section-label">Editor insights</span>
+            <div class="hw-head-actions">
+              <label class="hw-target-wrap" title="Target readability level">
+                <span class="hw-target-label">Target</span>
+                <select id="hwTarget" class="hw-target-select" aria-label="Target readability level">
+                  <option value="accessible">Accessible &middot; Grade 6</option>
+                  <option value="default" selected>Default &middot; Grade 9</option>
+                  <option value="technical">Technical &middot; Grade 13</option>
+                  <option value="academic">Academic &middot; Grade 16</option>
+                </select>
+              </label>
+              <button type="button" id="hwModeToggle" class="hw-mode-btn"
+                      aria-pressed="true" data-tooltip="Toggle highlights (Edit/Write)">Edit</button>
+            </div>
+          </div>
+
+          <p class="hw-write-note" id="hwWriteNote" hidden>Highlights and stats are hidden in Write mode.</p>
+
+          <div class="hw-grade-row">
+            <span class="hw-grade" id="hwGrade">&mdash;</span>
+            <span class="hw-verdict" id="hwVerdict">Start writing to see insights.</span>
+          </div>
+
+          <button type="button" class="hw-stats-toggle" id="hwStatsToggle"
+                  aria-expanded="false" aria-controls="hwStatsGrid">Show more stats</button>
+          <div class="hw-stats-grid" id="hwStatsGrid" hidden>
+            <div class="hw-stat"><span class="hw-stat-value" id="hwLetters">&mdash;</span><span class="hw-stat-label">Letters</span></div>
+            <div class="hw-stat"><span class="hw-stat-value" id="hwChars">&mdash;</span><span class="hw-stat-label">Characters</span></div>
+            <div class="hw-stat"><span class="hw-stat-value" id="hwWords">&mdash;</span><span class="hw-stat-label">Words</span></div>
+            <div class="hw-stat"><span class="hw-stat-value" id="hwSentences">&mdash;</span><span class="hw-stat-label">Sentences</span></div>
+            <div class="hw-stat"><span class="hw-stat-value" id="hwParagraphs">&mdash;</span><span class="hw-stat-label">Paragraphs</span></div>
+            <div class="hw-stat"><span class="hw-stat-value" id="hwReading">&mdash;</span><span class="hw-stat-label">Reading time</span></div>
+          </div>
+
+          <ul class="hw-cards">
+            <li class="hw-card hw-card-weakeners" data-cat="weakeners" title="Adverbs, passive voice and qualifiers. Click to jump to the first one.">
+              <span class="hw-count" id="hwCountWeakeners">0</span>
+              <span class="hw-card-text">weakeners
+                <button type="button" class="hw-details-toggle" id="hwWeakenersDetails"
+                        aria-expanded="false" aria-controls="hwWeakenersSub">View details</button>
+                <span class="hw-sub" id="hwWeakenersSub" hidden></span>
+              </span>
+              <button type="button" class="hw-eye" aria-pressed="true" aria-label="Toggle weakener highlights">
+                <svg class="hw-eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg class="hw-eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+              </button>
+            </li>
+            <li class="hw-card hw-card-complex" data-cat="complex" title="Words and phrases with simpler alternatives. Click to jump to the first one.">
+              <span class="hw-count" id="hwCountComplex">0</span>
+              <span class="hw-card-text">word<span class="hw-plural">s</span> with a simpler alternative</span>
+              <button type="button" class="hw-eye" aria-pressed="true" aria-label="Toggle complex word highlights">
+                <svg class="hw-eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg class="hw-eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+              </button>
+            </li>
+            <li class="hw-card hw-card-hard" data-cat="hard" title="Sentences above your target readability level. Click to jump to the first one.">
+              <span class="hw-count" id="hwCountHard">0</span>
+              <span class="hw-card-text">hard-to-read sentence<span class="hw-plural">s</span></span>
+              <button type="button" class="hw-eye" aria-pressed="true" aria-label="Toggle hard sentence highlights">
+                <svg class="hw-eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg class="hw-eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+              </button>
+            </li>
+            <li class="hw-card hw-card-veryhard" data-cat="veryHard" title="Sentences far above your target readability level. Click to jump to the first one.">
+              <span class="hw-count" id="hwCountVeryHard">0</span>
+              <span class="hw-card-text">very hard-to-read sentence<span class="hw-plural">s</span></span>
+              <button type="button" class="hw-eye" aria-pressed="true" aria-label="Toggle very hard sentence highlights">
+                <svg class="hw-eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg class="hw-eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+              </button>
+            </li>
+          </ul>
+        </div>
       </div>
     </section>
   </div>
@@ -283,6 +362,9 @@
 
   <!-- Spelling suggestions popover -->
   <div id="spellPopover" class="spell-popover" role="dialog" aria-label="Spelling suggestions" hidden></div>
+
+  <!-- Hemingway issue popover -->
+  <div id="hwPopover" class="hw-popover" role="dialog" aria-label="Editor insight" hidden></div>
 
   <!-- Hidden Audio Elements -->
   <audio id="background-audio" src="../../audio/background.opus" loop preload="none"></audio>
@@ -378,5 +460,8 @@
 
   <!-- Main Application Script -->
   <script src="script.js"></script>
+
+  <!-- Hemingway-style highlighting & insights (self-contained addon) -->
+  <script src="hemingway.js"></script>
 </body>
 </html>
